@@ -16,26 +16,31 @@
     "format": "biome check --write .",
     "test": "vitest run",
     "test:watch": "vitest",
-    "commitlint": "commitlint --from origin/main --to HEAD --verbose"
+    "commitlint": "commitlint --from origin/main --to HEAD --verbose",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local"
   },
   "dependencies": {
+    "drizzle-orm": "0.45.4",
     "hono": "4.13.17",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
-    "@cloudflare/vite-plugin": "1.67.0",
+    "@cloudflare/vite-plugin": "1.69.1",
+    "@cloudflare/vitest-plugin": "1.8.2",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@types/node": "24.19.2",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.2.1",
+    "drizzle-kit": "0.31.11",
     "typescript": "7.0.2",
     "vite": "8.3.6",
     "vitest": "4.1.12",
-    "wrangler": "4.158.0"
+    "wrangler": "4.162.0"
   },
   "allowScripts": {
     "esbuild": true,
