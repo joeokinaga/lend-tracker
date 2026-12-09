@@ -1,10 +1,36 @@
+import path from "node:path";
+import { cloudflareTest, readD1Migrations } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
 
-// Kept separate from vite.config.ts so unit tests don't boot the Workers runtime.
-// Integration tests against D1 will get their own project in T03.
-export default defineConfig({
-  test: {
-    include: ["src/**/*.test.{ts,tsx}"],
-    environment: "node",
-  },
+export default defineConfig(async () => {
+  const migrations = await readD1Migrations(path.join(import.meta.dirname, "migrations"));
+
+  return {
+    test: {
+      projects: [
+        {
+          // Pure logic (shared / client): plain Node, fast.
+          test: {
+            name: "unit",
+            include: ["src/shared/**/*.test.{ts,tsx}", "src/client/**/*.test.{ts,tsx}"],
+            environment: "node",
+          },
+        },
+        {
+          // Worker code: runs inside workerd with a local D1, migrated before each file.
+          plugins: [
+            cloudflareTest({
+              wrangler: { configPath: "./wrangler.jsonc" },
+              miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+            }),
+          ],
+          test: {
+            name: "worker",
+            include: ["src/server/**/*.test.ts"],
+            setupFiles: ["./src/server/test/apply-migrations.ts"],
+          },
+        },
+      ],
+    },
+  };
 });
