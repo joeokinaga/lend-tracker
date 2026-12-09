@@ -95,6 +95,7 @@ erDiagram
   contacts ||--o{ loans : has
   users ||--o{ loans : owns
   users ||--o{ notification_deliveries : receives
+  notification_runs ||..o{ notification_deliveries : "fixes the plan for jst_date"
   notification_deliveries ||--o{ notification_items : contains
   loans ||--o{ notification_items : "notified by"
 
@@ -150,9 +151,9 @@ erDiagram
     text recipient_user_id FK
     text jst_date "YYYY-MM-DD"
     text retry_key "UUID。X-Line-Retry-Key に使う"
-    text status "pending | sent | failed | skipped_quota"
+    text status "pending | sending | sent | retry | failed_permanent | skipped_quota | cancelled"
     integer attempts
-    text last_error "HTTPステータスとコードのみ（本文は残さない）"
+    text last_error "HTTPステータスか固定のコードのみ（本文は残さない。7章）"
     text sent_at
     text created_at
   }
@@ -160,29 +161,42 @@ erDiagram
     text id PK
     text delivery_id FK
     text loan_id FK
+    text due_on "計画したときの loans.due_on"
     integer day_offset "-1, 1, 3, 7, 14, ..."
     text audience "borrower | forward | self"
+    text status "planned | sent | cancelled"
+  }
+  notification_runs {
+    text jst_date PK "その日の計画を確定した印"
+    text created_at
   }
 ```
 
 **制約（主なもの）**
 - `UNIQUE(notification_deliveries.recipient_user_id, jst_date)`：同じ人に1日2通送らない
-- `UNIQUE(notification_items.loan_id, day_offset)`：同じ貸し借りの同じ段階を2回通知しない
+- `UNIQUE(notification_items.loan_id, due_on, day_offset)`：同じ期限に対する同じ段階を2回通知しない。期限を変えると新しい組み合わせになるので、新しい期限の通知を作れる。古い期限の履歴も残る
+- `notification_runs.jst_date` が主キー：その日の計画は1回だけ確定する
+- トリガー（`migrations/0001_notification_guards.sql`）
+  - ① 計画を確定した日には delivery を追加できない。UPDATE で確定済みの日へ移すことや、確定済みの日の delivery の受け取る人を変えることもできない
+  - ② delivery は後戻りしない。attempts は減らせず、一度 `pending` を離れたら `pending` に戻せない
+  - ③ `pending` で一度も送信を試していない delivery にしか item を追加できない（②があるので、巻き戻して追加することもできない）
+  - ④ item は `status` 以外の値を変更できない（同じ値を入れ直すのはよい。NULL も値として比べる）
 - `UNIQUE(contacts.owner_user_id, linked_user_id)`：同じ相手を二重に連携しない
-- `CHECK(amount_yen BETWEEN 1 AND 10000000)`、`CHECK(direction IN ('lent','borrowed'))`
-- 外部キーは `ON DELETE CASCADE`。例外として `contacts.linked_user_id` は `ON DELETE SET NULL`
+- `CHECK(typeof(amount_yen) = 'integer' AND amount_yen BETWEEN 1 AND 10000000)`、`CHECK(direction IN ('lent','borrowed'))`
+- 状態の値（delivery の7種類、item の3種類）は最初から決めておく。CHECK を変えるにはテーブルの作り直しが必要になり、親テーブルの作り直しは子の削除につながるため（10章）。再送の回数の上限はアプリ側の設定にし、CHECK には入れない
+- 外部キーは `ON DELETE CASCADE`。例外として `contacts.linked_user_id` は `ON DELETE SET NULL`。`loans` → `contacts` は複合外部キー `(contact_id, owner_user_id)` で NO ACTION（貸し借りが残っている連絡先は削除できない）
 
 ### 削除の方針：物理削除
 
 - 貸し借り・連絡先・退会は**物理削除**にする。個人情報を必要以上に残さないため。取り消しができないので、UIで確認ダイアログを出す
 - 「返却済み」は削除ではなく、`returned_at` に日時を入れて表す
-- 通知履歴：貸し借りを削除すると、`notification_items` も一緒に消える（CASCADE）。`notification_deliveries` には個人情報を持たせない（内部IDと状態だけ）。ただし、受け取った人が退会したら一緒に削除する
+- 通知履歴：利用者が貸し借りを削除すると、送信済みのものも含めて `notification_items` も一緒に消える（CASCADE。意図した動き）。**マイグレーションで意図せず消えること**は別の問題で、10章の手順で防ぐ。`notification_deliveries` には個人情報を持たせない（内部IDと状態だけ）。ただし、受け取った人が退会したら一緒に削除する
 - 退会：自分の users 行を削除すると、sessions・contacts・invites・loans・自分あての通知履歴が消える。自分が**相手として**連携されていた連絡先は `linked_user_id` が NULL になり、相手側（貸した人）の記録は残る。その記録は貸した人のデータだから
 - 連絡先の削除：貸し借りが残っている場合は `409` を返し、先に貸し借りを消してもらう（一緒に消えて驚かせないため）
 
 ### 将来拡張がDB設計に与える影響（1行ずつ）
 
-- 品物：`loans.kind` と `loans.item_name` を今のうちに用意する。`amount_yen` は「kind=money のとき必須」をアプリ側で検証する
+- 品物：`loans.kind` と `loans.item_name` を今のうちに用意する。`amount_yen` は「kind=money のとき必須（1〜10,000,000 の整数）、kind=item のときは `item_name` が必須」を、DB の CHECK `loans_kind_fields`（`migrations/0000_init.sql`）で保証する。アプリ側（Zod）でも検証し、利用者に分かりやすいエラーを返す
 - 一部返済：残高の列は作らない。将来 `repayments` テーブルを追加し、合計から残高を計算する
 - 「返しました」報告と返済予定日の変更（Should）：`loan_events`（種類、誰が、いつ、値）テーブルを追加する。loans を直接書き換えず、貸した人が承認する形にできる
 - 複数人での共有（割り勘）：loan と contact が1対1なので、将来は `loan_participants` へのマイグレーションが必要になる（今は複雑さを避けるため対応しない）
@@ -247,34 +261,114 @@ toJstDate(now: Date): string                  // UTC→JSTの日付 'YYYY-MM-DD'
 dayOffset(dueOn: string, today: string): number // today - dueOn（日数）
 isNotifyDay(d: number): boolean               // d === -1 || d === 1 || d === 3 || (d >= 7 && d % 7 === 0)
 resolveAudience(loan, contact): 'borrower' | 'forward' | 'self'
-planDeliveries(loans, contacts, today): Plan[] // 受け取る人ごとにまとめる
+planDeliveries(loans, contacts, today): Plan[] // 受け取る人ごとにまとめる（1通に borrower / self / forward が混ざりうる）
+groupLoans(loans): LoanGroup[]                // 連絡先×方向×期限でまとめ、合計と件数を出す（11章）
 renderMessage(plan): LineTextMessage           // 文面のテンプレート
 ```
 
 境界値のテスト例：UTC `2026-11-08T14:59:59Z`（JST 23:59:59）→ 11-08、`15:00:00Z` → 11-09。d = -2, -1, 0, 1, 2, 3, 4, 6, 7, 8, 13, 14, 21。月末・年末・うるう日（2028-02-29）をまたぐ場合。
 
 **Cron の設定**（3本。上限は5本）
-- `0 0 * * *`（JST 9:00）：計画を作って送る
-- `30 0 * * *`、`30 1 * * *`：再送（未送信と失敗分。その日の計画づくりもやり直すので、9時の実行が丸ごと失敗しても拾える）
+- `0 0 * * *`（JST 9:00）：その日の計画を作って送る
+- `30 0 * * *`（JST 9:30）：計画があれば、**同じ計画を使って**再送する。計画が無ければ（9:00 の計画づくりが失敗したとき）、計画を作って送る
+- `30 1 * * *`（JST 10:30）：その日の**最後の Cron**。9:30 と同じ動き（計画が無ければ作る、あれば作り直さずに再送する）。ここで再送できるエラーになった delivery は `failed_permanent` にする
+- 計画づくりの機会は 9:00・9:30・10:30 の3回。一度計画が確定したら、その日のうちは作り直さない
+
+**計画は1日1回だけ確定する**（`notification_runs`）
+- 計画（deliveries、items、最後に `notification_runs` の行）は、D1 の `batch` で**1つのトランザクションとして**保存する。途中で失敗したら何も残らないので、次の Cron がやり直せる
+- `notification_runs` にその日の行があれば、計画は作らない。行は batch の最後に入るので、2回目の計画は先頭の delivery の INSERT でトリガーに止められ、全体が取り消される
+- 9時より後に登録・変更された貸し借りは、その日の通知に**入れない**（再送の Cron でも入れない）。次に通知する日に回す。1日1通の約束と、月200通の枠を守るため
+- 返却済みを取り消した場合も、その場では送らない。次の計画づくりで、その日の d が通知する日なら送る。過去の分はさかのぼらない
 
 **1回の実行の流れ**
 1. `today = toJstDate(now)`
-2. 未返却で、`due_on` があり、`isNotifyDay` が真になる貸し借りを取り出す
-3. `notification_deliveries` を `INSERT OR IGNORE`（受け取る人 × today）。`notification_items` も `INSERT OR IGNORE` する。UNIQUE制約があるので、何度実行しても結果は同じ（冪等）
-4. 送信数の確認APIで今月の送信数を調べる。上限に近い場合（既定：残り5通以下）は `skipped_quota` にして送らない
-5. `pending` / `failed`（attempts < 3）の delivery を送る。`X-Line-Retry-Key = delivery.retry_key` は固定値なので、LINE 側でも二重送信にならない。`409` は送信済みとして扱う
-6. 成功 → `sent`。`4xx`（`409` と `429` を除く）→ `failed` にして再送しない。`429` / `5xx` / ネットワークのエラー → `failed` にして次の Cron で再送する
-7. ログに出すのは、件数と delivery の ID とステータスコードだけ
+   - **前日以前の未解決の delivery を閉じる**（`closeStaleDeliveries(db, today)`、`src/server/notification/close-stale-deliveries.ts`）：`jst_date < today` で `sending`・`retry`・`pending` のままの delivery を、1つの batch で `failed_permanent` にする。再送はしない。**当日と未来の日付（`jst_date >= today`）の delivery には触れない**。終わった状態（`sent`・`failed_permanent`・`skipped_quota`・`cancelled`）も変えない。何度呼んでも結果は同じ
+   - `today` が実在する `YYYY-MM-DD` の日付でなければ、DB に何も書かずに `RangeError` を投げる（`isJstDate`、`src/shared/notification/jst-date.ts`）。日付は文字列として比べるので、日時や `2026-12-7` を渡すと当日の delivery まで閉じてしまうため。例外のメッセージに入力値は入れない
 
-**取りこぼし**：その日の Cron が3本とも失敗した場合、その日の通知は送らない（次に通知する日にまとめて届く）。過去の分をさかのぼって送らないのは、何日も前の通知が後から届くと混乱させるため。
+     | 前日以前の状態 | 起きる場面 | 閉じた後の `last_error` | 送信結果 |
+     |---|---|---|---|
+     | `sending` | 10:30 の送信中に Worker が止まった | `result_unknown` | 不明（届いているかもしれない。下の「送信結果が不明のまま終わった delivery」） |
+     | `retry` | 9:00・9:30 で再送できるエラーになった後、10:30 の Cron が動かなかった | 最後の試行の値をそのまま残す（HTTP ステータス、`timeout`、`network_error`） | 原因による（下の「`last_error` の値と送信結果」）。5xx・`timeout`・`network_error` は不明、429 は未確認 |
+     | `pending`（attempts = 0） | 計画の保存の後、その日のうちに一度も送れなかった（送信の前に止まり、後の Cron も動かなかった） | `not_attempted` | 届いていない（一度も送っていない） |
+     | `pending`（attempts ≥ 1） | 普通の流れでは起きない（attempts は `sending` にするときだけ増える）。DB の上では作れるので扱いを決めておく | `result_unknown` | 不明（試行したので、届いているかもしれない） |
 
-**文面の例**
+     item は `planned` のまま残す（送っていないので `sent` にしない）。一覧の「〇日に通知済み」は `sent` の item だけで数えるので、表示には出ない
+2. `notification_runs` に today が無ければ計画を作る：未返却で `due_on` があり、`isNotifyDay(dayOffset(due_on, today))` が真の貸し借りを選ぶ。受け取る人ごとに delivery（`pending`）、貸し借りごとに item（`planned`、`due_on` はその時点の値）を作り、batch で保存する。すでに同じ `(loan_id, due_on, day_offset)` がある貸し借りは入れない
+3. 送る対象：today の delivery のうち `pending`、`retry`（attempts が3未満）、`sending`（一定時間たっても終わっていないもの。9:00・9:30 の送信中に Worker が止まった場合で、次の Cron が送り直す。Retry-Key があるので送り直しても二重にならない）。前日以前の delivery と `failed_permanent` は送る対象に含めない
+   - **試行は1日に最大3回**：通常は 9:00 が初回、9:30 と 10:30 が再送（再送は最大2回）で、合計3回
+   - 9:00 の計画づくりが失敗した日は、9:30 で計画を作って初回を送るので、その日の計画づくりと送信の機会は 9:30 と 10:30 の最大2回になる。9:30 でも失敗したら 10:30 で計画を作るので、機会は 10:30 の1回だけ
+   - **10:30 の試行が最後**：10:30 で再送できるエラーが出たら、その時点で何回目の試行でも `failed_permanent` にする。`retry` のまま残して翌日以降に送り直すことはしない（翌日は、その日の計画に従って通知する）
+4. **送る直前の確認**（item ごと）。1つでも外れたら item を `cancelled` にする
+   - 貸し借りが残っている（削除されていれば item は CASCADE で消えている）
+   - 未返却（`returned_at IS NULL`）
+   - 期限が変わっていない（`loans.due_on = items.due_on`）
+   - `borrower` あてなら：相手がまだ連携済み、同意済み、友だち、通知を止めていない
+   - 有効な item が0件になった delivery は `cancelled` にして送らない
+5. 送信数の確認APIで今月の残りを調べる。上限に近い場合（既定：残り5通以下）は `skipped_quota` にする
+6. `UPDATE ... SET status = 'sending' WHERE status IN (...)` で、その delivery を先に押さえる（更新できた1つの Cron だけが送る）。attempts を1増やす。**attempts が1以上の delivery には item を追加できない**（トリガー）
+7. 有効な item から文面を作り、`X-Line-Retry-Key = delivery.retry_key` を付けて push する
+8. 応答ごとの扱い（下の表）。`sent` になったら、有効な item を `sent` にする
+9. ログに出すのは、件数と delivery の ID とステータスコードだけ。手順1で閉じた delivery は、戻り値の分け方ごと（結果不明、再送の上限、一度も送っていない）に件数と ID を出す
+
+| 応答 | delivery の状態 | `last_error` | 理由 |
+|---|---|---|---|
+| 200 | `sent` | — | |
+| 409（Retry-Key が受理済み） | `sent` | — | 公式：受理済みのキーには409を返す |
+| 500 | 9:00・9:30 なら `retry`（次の Cron で再送）。10:30（最後の試行）なら `failed_permanent` | `500` | 公式：次のリクエストは成功するかもしれない（再送してよい） |
+| 500 以外の 5xx | 同上 | そのステータス | 公式のページには 500 しか載っていない（未確認）。500 と同じに扱う |
+| タイムアウト | 同上 | `timeout` | 公式：タイムアウトは再送してよい |
+| 通信エラー（応答を受け取る前に失敗） | 同上 | `network_error` | 公式のページは「ネットワークの障害などで失敗した」場合をタイムアウトに含めている |
+| 429 | 同上 ※未確認あり | `429` | 公式：レート制限を超えたか、送れるメッセージ数が足りない。扱いと再送の時期は原因による（応答の `message` で確かめる）。原因の見分け方は T20 で確認する |
+| そのほかの 4xx | `failed_permanent`（どの時刻でも） | そのステータス | 公式：リクエストに問題がある。再送しても結果は変わらない |
+
+HTTP の応答が無いときは、`last_error` に固定のコード `timeout` か `network_error` を入れる（`TRANSPORT_ERRORS`、`src/server/notification/delivery-errors.ts`）。NULL にしないのは、翌日に `closeStaleDeliveries` で閉じたときも原因が分かるようにするため。どの値にも本文や個人情報は入れない
+
+**`last_error` の値と送信結果**
+
+| `last_error` | 意味 | 送信結果 |
+|---|---|---|
+| 4xx（429 以外） | 直らないエラー（リクエストに問題がある） | 届いていないと考えられるが、公式には「届いていない」とは書かれていない（未確認） |
+| `429` | 送信数の上限か、リクエストが多すぎる | 未確認（公式に記載なし） |
+| 5xx | LINE 側の障害 | 不明（公式：500 でも届いている可能性がある） |
+| `timeout`・`network_error` | 応答を受け取れなかった | 不明（公式：タイムアウトでも届いている可能性がある） |
+| `result_unknown` | 送信中に止まり、結果を記録できなかった | 不明 |
+| `not_attempted` | 一度も送っていない | 届いていない |
+
+**`retry` と `failed_permanent` の使い分け**
+- `retry`：再送できるエラーで失敗し、その日のうちに次の Cron（9:30 か 10:30）がまだある。次の Cron が送り直す
+- `failed_permanent`：これ以上自動では送らない。次の3つの場合をまとめて表す
+  - 再送しても解決しないエラー（認証エラーやリクエストの内容の不備など、上の表の「そのほかの 4xx」）
+  - 自動再送の上限に達したエラー（10:30 の最後の試行でも、再送できるエラーで失敗した）
+  - 送信結果が不明のまま、自動再送を終えたもの（下の段落）。上の2つは LINE からの応答（HTTPエラー）で決まるが、これは応答を受け取れていないので、**送信の失敗が確定したわけではない**
+  - その日のうちに処理が終わらなかったもの（10:30 の Cron が動かなかった日の `retry` と `pending`）。翌日以降の Cron が手順1で閉じる
+- 10:30 の処理が最後まで終われば、その日の delivery に `retry` は残らない。10:30 の送信中に Worker が止まったときや、10:30 の Cron が動かなかったときは `sending`・`retry`・`pending` が残りうるが、翌日以降の Cron の手順1で必ず閉じる。そのため、前日以前の delivery が `sending`・`retry`・`pending` のまま、次の Cron の後まで残ることはない
+- 原因は `last_error` で見分ける（上の「`last_error` の値と送信結果」）。4xx（429 以外）は直らないエラー、429 は送信数の上限かリクエストが多すぎる、5xx は LINE 側の障害で届いているかもしれない、`timeout`・`network_error` は応答が無く届いているかもしれない、`result_unknown` は結果不明、`not_attempted` は一度も送っていない
+
+**送信結果が不明のまま終わった delivery**（10:30 の送信中に Worker が止まった場合。5xx・`timeout`・`network_error` で終わった delivery も、届いているかもしれない点は同じ）
+- 10:30 の後には同じ日の Cron が無いので、その delivery は `sending` のまま残る
+- 翌日以降の Cron が、手順1で `failed_permanent` にする。再送はしない。前日の通知が翌日に突然届くのを防ぐため
+- LINE が実際にはそのリクエストを受け付けていた可能性がある（push は届いているかもしれない）。そのため、送信の失敗が確定したとは扱わない。「送信結果が不明のまま、自動再送を終えた状態」として扱う
+- 見分け方：HTTPエラーによる `failed_permanent` は `last_error` に HTTP ステータス（とエラーコード）が入る。送信中に止まったものは `result_unknown` が入る。どちらの場合も本文や個人情報は入れない。ただし HTTP ステータスが 5xx のものや、`timeout`・`network_error` のものも、送信結果は不明（届いているかもしれない）。手で送り直す前に、相手に届いていないかを確かめる
+- Retry-Key との関係：再送しないので、Retry-Key を使い回すことはない。Retry-Key は24時間で期限が切れるので、翌日に送り直すと LINE 側の二重送信の防止が効かないおそれもある
+
+出典：https://developers.line.biz/en/docs/messaging-api/retrying-api-request/ （2026-11-16 に確認。429 の記載、500 以外の 5xx が無いこと、4xx を「届いていない」とは書いていないことは 2026-12-07 に確認）
+
+**未確認（T20 で公式ドキュメントを確認してから決める）**
+- 月の上限に達したときの応答（429 か、別のコードか）。上限が原因なら、再送せず `skipped_quota` にしたい
+- 友だちでない人やブロックした人に push したときの応答
+- Retry-Key を使い回して**本文を変えた**ときの扱い。公式には「内容を変えると期待どおりに動かないことがある」とだけある。送る直前の確認で item を外すと本文が変わるが、最初の試行が受理済みなら409になり、外した分はもともと届いている（外す方向の変更なので、届かないのに送信済みになるものは出ない）。**追加する方向の変更はトリガーで禁止している**
+
+**取りこぼし**：計画づくりが 9:00・9:30・10:30 の3回とも失敗した場合（Cron が動かなかった場合も含む）、その日の通知は送らない（次に通知する日にまとめて届く）。過去の分をさかのぼって送らないのは、何日も前の通知が後から届くと混乱させるため。
+
+**文面の例**（貸し借りの並べ方とまとめ方は11章）。下の例は種類ごとに分けて書いているが、実際の1通には複数の種類が入りうる。そのときは「誰との記録か」ごとに区切って並べる
 
 - `borrower`（相手あて）
   > 【貸し借りのお知らせ】
   > 〇〇さん（貸した人の表示名）との記録について、お知らせします。
-  > ・3,000円（11月1日）：返却期限の11月10日から3日が過ぎています
-  > ご都合のよいときに、〇〇さんへのご返却をお願いします。
+  > ・3,000円（返却期限：11月20日）
+  > ・5,000円（返却期限：11月20日）
+  > 合計：8,000円（2件）
+  > 返却期限の11月20日から3日が過ぎています。ご都合のよいときに、〇〇さんへのご返却をお願いします。
   > 確認・通知の停止はこちら：https://liff.line.me/...
 - `forward`（相手が未連携。貸した本人あて）
   > ケンタ（バイト）さんへの3,000円が、期限から3日過ぎています。
@@ -304,3 +398,73 @@ renderMessage(plan): LineTextMessage           // 文面のテンプレート
 - 物理削除：個人情報を最小限にできる。そのかわり、誤って削除すると元に戻せない（確認ダイアログで防ぐ）
 - 過去の分をさかのぼって送らない：混乱を防げるが、Cronの障害が1日続くと、その日の通知は届かない
 - D1（SQLite）：無料で手軽に使えるが、Postgres ほどの機能はない。今回の規模では問題にならない
+
+## 10. マイグレーションの安全な手順
+
+**消えてよい削除と、防ぐべき削除を分ける**
+- 利用者の操作による削除（貸し借りの削除、退会）：CASCADE で通知履歴も消えてよい。意図した動きで、テストでも確かめている
+- マイグレーションによる削除：**起きてはいけない**。以下で防ぐ
+
+**なぜ起きるか**（`src/server/db/migration-safety.test.ts` で確認済み）
+- SQLite は CHECK・外部キー・列の型を変えるとき、テーブルを作り直す（新しいテーブルを作ってコピーし、古いテーブルを DROP してから名前を変える）
+- 外部キーが有効だと、`DROP TABLE` は内部で `DELETE` を行い、子の `ON DELETE CASCADE` が動く。子の行が消える
+- D1 は外部キーを止められない（`PRAGMA foreign_keys` はマイグレーション中に変えられない）。`PRAGMA defer_foreign_keys = ON` は検査を後回しにするだけで、CASCADE は止まらない
+- drizzle-kit が出力する `PRAGMA foreign_keys=OFF` は、D1 では効かない
+- 危ないテーブル（子を持つもの）：`users`、`contacts`、`loans`、`notification_deliveries`
+
+**基本方針**
+1. 変更はできるだけ追加だけにする（`ADD COLUMN`、新しいテーブル、新しいインデックス）。作り直しは要らない
+2. 状態の値など、あとで変わりそうな CHECK は最初に決めておく（4章）
+3. 作り直しが必要なマイグレーションは、drizzle-kit の出力をそのまま使わず、手で書く
+
+**親テーブルを作り直す手順**（1つの migration ファイルの中で行う）
+1. `PRAGMA defer_foreign_keys = ON`
+2. 作り直すテーブルの**すべての子**（孫も含む）を、外部キーの無いテーブルに退避する：`CREATE TABLE _bak_x AS SELECT * FROM x`
+3. 子を空にする：`DELETE FROM x`（子から先に、孫があれば孫から）
+4. 親を作り直す：`CREATE TABLE p_new` → `INSERT INTO p_new SELECT ...` → `DROP TABLE p` → `ALTER TABLE p_new RENAME TO p` → インデックスを作り直す
+5. 子に付いているトリガー（例：`items_reject_closed_delivery`）を DROP し、退避した行を戻し、トリガーを作り直す。トリガーは送信済みの履歴を戻すことを止めてしまうため
+6. 退避用のテーブルを DROP する
+
+**注意点**
+- drizzle-kit の CHECK は `"loans"."direction"` のように列名の前にテーブル名を付ける。名前を変えて作るテーブルでは、ここも書き換える
+- テーブルを DROP すると、そのテーブルのインデックスとトリガーも消える。作り直すテーブル自身のトリガーも作り直す
+- RENAME の後、SQLite が保存している定義の引用符は `` ` `` から `"` に変わる
+
+**確認の方法**
+- テスト：作り直しのマイグレーションを追加するときは、`migration-safety.test.ts` と同じように、データを入れたDBで作り直し、すべてのテーブルの件数が前後で同じであることと、`PRAGMA foreign_key_check` が空であることを確かめる
+- 本番に当てる前：`wrangler d1 time-travel info` で戻せる時点を控える（無料プランは7日前まで）。当てる前後に各テーブルの `count(*)` と `PRAGMA foreign_key_check` を記録して比べる
+- 出典：https://developers.cloudflare.com/d1/sql-api/foreign-keys/ 、https://developers.cloudflare.com/d1/reference/time-travel/ （2026-11-16 に確認）
+
+## 11. 貸し借りのまとめ表示（グループ化）
+
+全利用者共通のルール。利用者ごと・連絡先ごとの設定は作らない。
+
+- **まとめる条件**：同じ連絡先、同じ方向（貸した／借りた）、同じ返却期限。期限が無いものどうしもまとめる。期限があるものと無いものは混ぜない（SQL の `GROUP BY` は NULL を1つのグループにするので、その性質を使える）
+- **相殺しない**：貸した分と借りた分は別々に表示し、差し引きの残高も出さない
+- **DB は常に1件ずつ**：合計金額と件数は表示のときに計算する。まとめた結果をDBに保存しない（専用のテーブルも列も作らない）
+- **操作は1件ずつ**：まとまりの中の明細を見られる。1件だけ返却済みにしたり、期限を変えたりできる（期限を変えた1件は、別のまとまりに移る）
+
+表示の例（同じ相手）
+```
+【貸した金額】
+・3,000円
+・5,000円
+合計：8,000円（2件）
+
+【借りた金額】
+・2,000円
+合計：2,000円（1件）
+```
+
+**通知との関係**
+- 同じまとまりの貸し借りは期限が同じなので、d も同じ。自然と同じ日の同じ1通に入る
+- item は貸し借りごとに作る（今までどおり）。文面を作るときだけ、まとまりごとに明細を並べ、最後に合計と件数を書く
+- 1人あて1日1通なので、**1通に種類の違う記録が混ざる**。例えば、ある人に届く1通に、次がすべて入ることがある
+  - `borrower`：別の人（貸した人）から借りた分。貸した人が複数いれば、その人数分
+  - `self`：自分で記録した「借りた」分
+  - `forward`：自分で記録した「貸した」分で、相手が未連携のもの
+- そのため文面は、**まず「誰との記録か」で分ける**（`borrower` は貸した人ごと、`self` と `forward` は連絡先ごと）。その中で、方向と期限ごとのまとまりにして、明細と合計を書く。違う人の記録や、方向・期限が違う記録を、同じまとまりや合計に入れない
+- 送る直前の確認で外れた item は、明細にも合計にも入れない
+
+**実装する場所**：まとめる関数は純粋関数として `src/shared/` に置き、一覧の画面（T16）と通知の文面（T19）の両方で使う
+
