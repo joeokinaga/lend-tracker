@@ -9,5 +9,15 @@
   },
   "observability": {
     "enabled": true
-  }
+  },
+  // Development database. `npm run dev` and tests only ever use the local copy under .wrangler/.
+  // The production database is configured separately under env.production in T13.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lend-tracker-dev",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
