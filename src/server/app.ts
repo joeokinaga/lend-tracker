@@ -3,6 +3,7 @@ import type { AppEnv } from "./auth/middleware";
 import { authRoutes } from "./auth/routes";
 import { isTestAuthEnabled } from "./auth/test-mode";
 import { testAuthRoutes } from "./auth/test-routes";
+import { contactRoutes } from "./contacts/routes";
 import { createDb } from "./db/client";
 import { apiError } from "./http-error";
 
@@ -36,6 +37,7 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.get("/api/health", (c) => c.json({ status: "ok" }));
   app.route("/", authRoutes({ fetch: fetchFn }));
   app.route("/", testAuthRoutes());
+  app.route("/", contactRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 
