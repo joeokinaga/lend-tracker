@@ -18,7 +18,8 @@
     "test:watch": "vitest",
     "commitlint": "commitlint --from origin/main --to HEAD --verbose",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "wrangler d1 migrations apply DB --local"
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:seed": "node scripts/seed.ts"
   },
   "dependencies": {
     "drizzle-orm": "0.45.4",

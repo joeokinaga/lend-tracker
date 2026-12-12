@@ -6,8 +6,8 @@
 
 ## 現在地
 
-- 完了：フェーズ1（要件）、フェーズ2（設計）、フェーズ3（タスク分割）、T01、T02、T03
-- 次にやること：T03 のコミット・PR（2026-11-16 のDB設計の見直しを含む）→ T04（シードデータ）
+- 完了：フェーズ1（要件）、フェーズ2（設計）、フェーズ3（タスク分割）、T01、T02、T03、T04（T04 はコミット・PR 待ち）
+- 次にやること：T04 のコミット・PR → T05（認証・セッション）
 - 未決事項：なし（LINE側の設定は `docs/LINE_SETUP.md` に沿ってユーザーが並行して進める。T14 までに開発用が必要）
 
 ## 一覧
@@ -17,7 +17,7 @@
 | T01 | 完了 | `chore/project-scaffold` | 雛形（Vite + React + Hono + Workers、strict、Biome、Vitest、.nvmrc、.gitignore、LICENSE） | — | 2026-11-09 |
 | T02 | 完了 | `chore/ci-workflow` | GitHub Actions CI（lint・型チェック・テスト・ビルド）、commitlint、Dependabot | T01 | 2026-11-14 |
 | T03 | 完了 | `feat/db-schema` | Drizzle スキーマ、最初のマイグレーション（0000 と、通知を守るトリガーの 0001）、D1 の開発用設定（本番用は T13）、テスト用のDB準備、マイグレーションの安全な手順 | T01 | 2026-11-16 |
-| T04 | 未着手 | `feat/seed-data` | ローカル用のシードデータ | T03 | |
+| T04 | 完了 | `feat/seed-data` | ローカル用のシードデータ | T03 | 2026-12-09 |
 | T05 | 未着手 | `feat/auth-session` | IDトークンの検証、セッション、認証ミドルウェア、ログアウト、`/api/me` | T03 | |
 | T06 | 未着手 | `feat/test-auth-mode` | テスト用の認証と、本番での起動時チェック | T05 | |
 | T07 | 未着手 | `feat/contacts-api` | 連絡先の CRUD と認可テスト | T05 | |
