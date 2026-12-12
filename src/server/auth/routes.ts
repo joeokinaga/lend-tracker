@@ -1,9 +1,8 @@
 import { Hono } from "hono";
-import { deleteCookie } from "hono/cookie";
 import { z } from "zod";
 import { apiError } from "../http-error";
 import { LineVerifyError, type VerifiedLineUser, verifyLineIdToken } from "./line-verify";
-import { type AppEnv, requireAuth, SESSION_COOKIE, SESSION_COOKIE_PREFIX } from "./middleware";
+import { type AppEnv, clearSessionCookie, requireAuth } from "./middleware";
 import { deleteSession } from "./session";
 import { startSession } from "./start-session";
 
@@ -54,11 +53,7 @@ export function authRoutes(deps: Deps) {
 
   routes.post("/api/auth/logout", requireAuth, async (c) => {
     await deleteSession(c.get("db"), c.get("sessionToken"));
-    deleteCookie(c, SESSION_COOKIE, {
-      prefix: SESSION_COOKIE_PREFIX,
-      path: "/",
-      secure: true,
-    });
+    clearSessionCookie(c);
     return c.body(null, 204);
   });
 
