@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { type AppEnv, requireAuth } from "../auth/middleware";
 import { apiError } from "../http-error";
+import { issueInvite } from "../invites/repository";
 import {
   type ContactRow,
   createContact,
@@ -58,6 +59,27 @@ export function contactRoutes() {
     );
     if (!row) return apiError(c, 404, "not_found", NOT_FOUND);
     return c.json(present(row));
+  });
+
+  // A new invitation link for this contact. The token is in this response only: the database
+  // keeps just its hash, so it cannot be shown again (issue a new one instead).
+  routes.post("/api/contacts/:id/invites", async (c) => {
+    const result = await issueInvite(
+      c.get("db"),
+      c.get("user").id,
+      c.req.param("id"),
+      c.get("now"),
+    );
+    if (result.status === "not_found") return apiError(c, 404, "not_found", NOT_FOUND);
+    if (result.status === "already_linked") {
+      return apiError(
+        c,
+        409,
+        "contact_already_linked",
+        "この相手はすでに連携済みです。新しい招待は不要です。",
+      );
+    }
+    return c.json({ token: result.token, expiresAt: result.expiresAt }, 201);
   });
 
   routes.delete("/api/contacts/:id", async (c) => {

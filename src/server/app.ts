@@ -7,6 +7,7 @@ import { testAuthRoutes } from "./auth/test-routes";
 import { contactRoutes } from "./contacts/routes";
 import { createDb } from "./db/client";
 import { apiError } from "./http-error";
+import { inviteRoutes } from "./invites/routes";
 import { loanRoutes } from "./loans/routes";
 
 type Deps = {
@@ -42,6 +43,7 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.route("/", contactRoutes());
   app.route("/", loanRoutes());
   app.route("/", accountRoutes());
+  app.route("/", inviteRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 
