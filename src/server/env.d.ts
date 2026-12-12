@@ -6,10 +6,14 @@
 declare namespace Cloudflare {
   interface Env {
     LINE_LOGIN_CHANNEL_ID?: string;
+    AUTH_TEST_MODE?: string;
   }
 }
 
 interface Env {
   // Channel ID of the LINE Login channel. The `aud` of every ID token must equal it.
   LINE_LOGIN_CHANNEL_ID?: string;
+  // "1" enables POST /api/test/login. Only from .dev.vars, never in wrangler.jsonc or production
+  // (see src/server/auth/test-mode.ts). `ENVIRONMENT` itself comes from wrangler.jsonc vars.
+  AUTH_TEST_MODE?: string;
 }

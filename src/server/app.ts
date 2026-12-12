@@ -1,6 +1,8 @@
 import { Hono } from "hono";
 import type { AppEnv } from "./auth/middleware";
 import { authRoutes } from "./auth/routes";
+import { isTestAuthEnabled } from "./auth/test-mode";
+import { testAuthRoutes } from "./auth/test-routes";
 import { createDb } from "./db/client";
 import { apiError } from "./http-error";
 
@@ -20,6 +22,8 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.use("*", async (c, next) => {
     c.set("db", createDb(c.env.DB));
     c.set("now", now());
+    // Throws (-> 500 for every route) if the test-only login is configured outside development.
+    c.set("testAuthEnabled", isTestAuthEnabled(c.env));
     await next();
   });
 
@@ -31,6 +35,7 @@ export function createApp(deps: Partial<Deps> = {}) {
 
   app.get("/api/health", (c) => c.json({ status: "ok" }));
   app.route("/", authRoutes({ fetch: fetchFn }));
+  app.route("/", testAuthRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 
