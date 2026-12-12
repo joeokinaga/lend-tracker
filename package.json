@@ -30,8 +30,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.6",
-    "@cloudflare/vite-plugin": "1.69.1",
-    "@cloudflare/vitest-plugin": "1.8.2",
+    "@cloudflare/vite-plugin": "2.0.1",
+    "@cloudflare/vitest-plugin": "1.11.1",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@types/node": "24.19.2",
@@ -42,7 +42,7 @@
     "typescript": "7.0.2",
     "vite": "8.3.6",
     "vitest": "4.1.12",
-    "wrangler": "4.162.0"
+    "wrangler": "4.172.1"
   },
   "allowScripts": {
     "esbuild": true,
