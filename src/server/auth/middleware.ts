@@ -14,6 +14,8 @@ export type AppEnv = {
   Variables: {
     db: Db;
     now: Date;
+    /** Whether POST /api/test/login is on. Computed per request by `isTestAuthEnabled`. */
+    testAuthEnabled: boolean;
     user: SessionUser;
     sessionToken: string;
   };

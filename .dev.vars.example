@@ -1,0 +1,10 @@
+# Copy to .dev.vars (gitignored) and fill in the values for the DEVELOPMENT LINE provider.
+# Never put production values here, and never commit .dev.vars.
+
+# Channel ID of the LINE Login channel (docs/LINE_SETUP.md). Not secret, but kept out of git.
+LINE_LOGIN_CHANNEL_ID=
+
+# Turns on POST /api/test/login (log in as a "U-test-*" user without LINE) for E2E tests.
+# Works only on this development setup. Leave it commented out for normal development.
+# NEVER set it in production: the app then refuses to serve any request.
+# AUTH_TEST_MODE=1

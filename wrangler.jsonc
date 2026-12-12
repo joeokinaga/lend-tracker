@@ -10,6 +10,11 @@
   "observability": {
     "enabled": true
   },
+  // Marks this (top-level) config as development. The test-only login works only when this is
+  // "development" AND AUTH_TEST_MODE is set (see src/server/auth/test-mode.ts).
+  // NEVER add AUTH_TEST_MODE here. env.production (T13) must not inherit or set "development";
+  // vars are not inherited by named environments, so it will set its own ENVIRONMENT.
+  "vars": { "ENVIRONMENT": "development" },
   // Development database. `npm run dev` and tests only ever use the local copy under .wrangler/.
   // The production database is configured separately under env.production in T13.
   "d1_databases": [

@@ -1,11 +1,11 @@
 import { Hono } from "hono";
-import { deleteCookie, setCookie } from "hono/cookie";
+import { deleteCookie } from "hono/cookie";
 import { z } from "zod";
-import { users } from "../db/schema";
 import { apiError } from "../http-error";
-import { LineVerifyError, verifyLineIdToken } from "./line-verify";
+import { LineVerifyError, type VerifiedLineUser, verifyLineIdToken } from "./line-verify";
 import { type AppEnv, requireAuth, SESSION_COOKIE, SESSION_COOKIE_PREFIX } from "./middleware";
-import { createSession, deleteSession, SESSION_TTL_SECONDS } from "./session";
+import { deleteSession } from "./session";
+import { startSession } from "./start-session";
 
 const loginBody = z.object({ idToken: z.string().min(1).max(4096) });
 
@@ -27,10 +27,9 @@ export function authRoutes(deps: Deps) {
       return apiError(c, 400, "invalid_request", "ログイン情報が正しくありません。");
     }
 
-    const now = c.get("now");
-    let verified: Awaited<ReturnType<typeof verifyLineIdToken>>;
+    let verified: VerifiedLineUser;
     try {
-      verified = await verifyLineIdToken(body.data.idToken, channelId, now, deps.fetch);
+      verified = await verifyLineIdToken(body.data.idToken, channelId, c.get("now"), deps.fetch);
     } catch (error) {
       if (error instanceof LineVerifyError && error.kind === "invalid") {
         return apiError(
@@ -50,28 +49,7 @@ export function authRoutes(deps: Deps) {
       );
     }
 
-    const db = c.get("db");
-    const [user] = await db
-      .insert(users)
-      .values({ lineUserId: verified.lineUserId, displayName: verified.displayName })
-      .onConflictDoUpdate({
-        target: users.lineUserId,
-        // is_friend is owned by the webhook / friendship API, so login must not reset it.
-        set: { displayName: verified.displayName, updatedAt: now.toISOString() },
-      })
-      .returning();
-    if (!user) throw new Error("failed to upsert user");
-
-    const token = await createSession(db, user.id, now);
-    setCookie(c, SESSION_COOKIE, token, {
-      prefix: SESSION_COOKIE_PREFIX,
-      path: "/",
-      httpOnly: true,
-      secure: true,
-      sameSite: "Lax",
-      maxAge: SESSION_TTL_SECONDS,
-    });
-    return c.json({ displayName: user.displayName, isFriend: user.isFriend });
+    return startSession(c, verified);
   });
 
   routes.post("/api/auth/logout", requireAuth, async (c) => {
