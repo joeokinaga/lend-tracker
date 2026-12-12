@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { accountRoutes } from "./account/routes";
 import type { AppEnv } from "./auth/middleware";
 import { authRoutes } from "./auth/routes";
 import { isTestAuthEnabled } from "./auth/test-mode";
@@ -40,6 +41,7 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.route("/", testAuthRoutes());
   app.route("/", contactRoutes());
   app.route("/", loanRoutes());
+  app.route("/", accountRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 

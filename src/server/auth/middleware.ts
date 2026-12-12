@@ -1,4 +1,5 @@
-import { getCookie } from "hono/cookie";
+import type { Context } from "hono";
+import { deleteCookie, getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import type { Db } from "../db/client";
 import { unauthorized } from "../http-error";
@@ -20,6 +21,11 @@ export type AppEnv = {
     sessionToken: string;
   };
 };
+
+/** Tells the browser to drop the session cookie (logout, account deletion). */
+export function clearSessionCookie(c: Context<AppEnv>) {
+  deleteCookie(c, SESSION_COOKIE, { prefix: SESSION_COOKIE_PREFIX, path: "/", secure: true });
+}
 
 /** Every route behind this sees only a valid, unexpired session; anything else is a 401. */
 export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
