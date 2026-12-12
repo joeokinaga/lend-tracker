@@ -9,6 +9,7 @@ import { createDb } from "./db/client";
 import { apiError } from "./http-error";
 import { inviteRoutes } from "./invites/routes";
 import { loanRoutes } from "./loans/routes";
+import { sharedViewRoutes } from "./shared-view/routes";
 
 type Deps = {
   /** Current time. Injected so tests can fix it (sessions expire, ID tokens expire). */
@@ -44,6 +45,7 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.route("/", loanRoutes());
   app.route("/", accountRoutes());
   app.route("/", inviteRoutes());
+  app.route("/", sharedViewRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 
