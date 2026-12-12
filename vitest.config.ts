@@ -21,7 +21,13 @@ export default defineConfig(async () => {
           plugins: [
             cloudflareTest({
               wrangler: { configPath: "./wrangler.jsonc" },
-              miniflare: { bindings: { TEST_MIGRATIONS: migrations } },
+              miniflare: {
+                bindings: {
+                  TEST_MIGRATIONS: migrations,
+                  // A made-up channel ID: tests never talk to LINE (fetch is replaced).
+                  LINE_LOGIN_CHANNEL_ID: "test-login-channel",
+                },
+              },
             }),
           ],
           test: {
