@@ -1,29 +1,18 @@
 import { and, eq, lte } from "drizzle-orm";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
+import { generateToken, sha256Hex } from "./token";
+
+export { sha256Hex };
 
 // DESIGN.md §5: the browser holds a random token; the DB holds only its SHA-256, so a leaked
 // database cannot be used to log in. Deleting the row ends the session at once.
 
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
-export async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** 32 random bytes as base64url (43 characters). */
-export function generateSessionToken(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  return btoa(String.fromCharCode(...bytes))
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replaceAll("=", "");
-}
-
 /** Creates a session and returns the raw token (the only time it exists outside the cookie). */
 export async function createSession(db: Db, userId: string, now: Date): Promise<string> {
-  const token = generateSessionToken();
+  const token = generateToken();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_SECONDS * 1000).toISOString();
   await db.insert(sessions).values({ id: await sha256Hex(token), userId, expiresAt });
   // Housekeeping: drop this user's expired sessions so the table does not grow without bound.
