@@ -6,6 +6,7 @@ import { testAuthRoutes } from "./auth/test-routes";
 import { contactRoutes } from "./contacts/routes";
 import { createDb } from "./db/client";
 import { apiError } from "./http-error";
+import { loanRoutes } from "./loans/routes";
 
 type Deps = {
   /** Current time. Injected so tests can fix it (sessions expire, ID tokens expire). */
@@ -38,6 +39,7 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.route("/", authRoutes({ fetch: fetchFn }));
   app.route("/", testAuthRoutes());
   app.route("/", contactRoutes());
+  app.route("/", loanRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 

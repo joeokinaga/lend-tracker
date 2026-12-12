@@ -68,3 +68,17 @@ export async function deleteContact(
     throw error;
   }
 }
+
+/** The contact if `ownerUserId` owns it, otherwise null (it may not exist, or be someone else's). */
+export async function findContact(
+  db: Db,
+  ownerUserId: string,
+  id: string,
+): Promise<ContactRow | null> {
+  const [row] = await db
+    .select()
+    .from(contacts)
+    .where(and(eq(contacts.id, id), eq(contacts.ownerUserId, ownerUserId)))
+    .limit(1);
+  return row ?? null;
+}
