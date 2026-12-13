@@ -147,7 +147,9 @@ function render(
     });
 
     if (audience === "forward") {
-      out.push(`${name}さんに招待を送ると、次からはアプリが直接お知らせします：${appUrl}`);
+      out.push(
+        `${name}さんに、アプリの「相手との連携」から招待を送ると、次からはアプリが直接お知らせします：${appUrl}`,
+      );
     }
   }
 
