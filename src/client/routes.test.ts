@@ -48,3 +48,50 @@ describe("href", () => {
     expect(href.loanEdit("a/b#c")).toBe("#/loans/a%2Fb%23c/edit");
   });
 });
+
+describe("an invitation link (the path /invite/<token>)", () => {
+  it("is the invitation screen while there is no hash", () => {
+    expect(parseRoute("", "/invite/abc_DEF-123")).toEqual({
+      name: "invite-accept",
+      token: "abc_DEF-123",
+    });
+    expect(parseRoute("#", "/invite/abc")).toEqual({ name: "invite-accept", token: "abc" });
+    expect(parseRoute("", "/invite/abc/")).toEqual({ name: "invite-accept", token: "abc" });
+  });
+
+  it("accepts a token as long as the server makes them (43 characters)", () => {
+    const token = "A".repeat(43);
+    expect(parseRoute("", `/invite/${token}`)).toEqual({ name: "invite-accept", token });
+  });
+
+  it("gives way to a hash: once the user goes somewhere, that screen wins", () => {
+    expect(parseRoute("#/", "/invite/abc")).toEqual({ name: "home" });
+    expect(parseRoute("#/loans/new", "/invite/abc")).toEqual({ name: "loan-new" });
+    expect(parseRoute("#/contacts", "/invite/abc")).toEqual({ name: "contacts" });
+  });
+
+  it.each([
+    "/invite",
+    "/invite/",
+    "/invite/a b",
+    "/invite/a/b",
+    "/invite/a%20b",
+    "/invite/日本語",
+    `/invite/${"a".repeat(201)}`,
+  ])("%j is not a valid invitation, and is not mistaken for home", (pathname) => {
+    expect(parseRoute("", pathname)).toEqual({ name: "not-found" });
+  });
+
+  it.each(["/", "/index.html", "/inviter", "/other/invite/abc"])(
+    "%j has nothing to do with invitations",
+    (pathname) => {
+      expect(parseRoute("", pathname)).toEqual({ name: "home" });
+    },
+  );
+
+  it("knows the contacts screen", () => {
+    expect(parseRoute("#/contacts")).toEqual({ name: "contacts" });
+    expect(parseRoute("#/contacts/")).toEqual({ name: "not-found" });
+    expect(parseRoute("#/contacts/x")).toEqual({ name: "not-found" });
+  });
+});

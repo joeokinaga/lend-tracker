@@ -77,6 +77,10 @@ describe("tap targets and text size", () => {
     expect(css).toMatch(/body\s*\{[^}]*font-size:\s*1rem/);
   });
 
+  it("a checkbox with its text stays in one row (the plain-label rule would stack them)", () => {
+    expect(css).toMatch(/\.field\s*>\s*label\.choice\s*\{[^}]*display:\s*flex/);
+  });
+
   it("keeps a visible focus ring for keyboard users", () => {
     expect(css).toMatch(/:focus-visible\s*\{[^}]*outline:\s*3px solid var\(--color-focus\)/);
   });
