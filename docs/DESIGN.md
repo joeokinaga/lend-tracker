@@ -302,9 +302,12 @@ renderMessage(plan): LineTextMessage           // 文面のテンプレート
    - 貸し借りが残っている（削除されていれば item は CASCADE で消えている）
    - 未返却（`returned_at IS NULL`）
    - 期限が変わっていない（`loans.due_on = items.due_on`）
-   - `borrower` あてなら：相手がまだ連携済み、同意済み、友だち、通知を止めていない
+   - 受け取る人が公式アカウントの友だち（全ての送り先。友だちでない人に push しても届かないのに、一覧に「通知済み」と出てしまうため）
+   - `borrower` あてなら：相手がまだ連携済み（`contacts.linked_user_id` が受け取る人）、同意済み、通知を止めていない
+   - `forward` / `self` あてなら：その貸し借りがまだ受け取る人のもので、向き（貸した／借りた）が同じ
+   - 実装：`isStillDeliverable`（`src/shared/notification/deliverable.ts`、純粋関数）
    - 有効な item が0件になった delivery は `cancelled` にして送らない
-5. 送信数の確認APIで今月の残りを調べる。上限に近い場合（既定：残り5通以下）は `skipped_quota` にする
+5. 送信数の確認APIで今月の残りを調べる（1回の実行につき1回。送るたびに1つ減らして数える）。残りが `QUOTA_FLOOR`（5通）以下なら `skipped_quota`（`last_error = 'quota_low'`）にする。残りが分からないとき（上の「確認結果」）は止めない
 6. `UPDATE ... SET status = 'sending' WHERE status IN (...)` で、その delivery を先に押さえる（更新できた1つの Cron だけが送る）。attempts を1増やす。**attempts が1以上の delivery には item を追加できない**（トリガー）
 7. 有効な item から文面を作り、`X-Line-Retry-Key = delivery.retry_key` を付けて push する
 8. 応答ごとの扱い（下の表）。`sent` になったら、有効な item を `sent` にする
@@ -318,7 +321,8 @@ renderMessage(plan): LineTextMessage           // 文面のテンプレート
 | 500 以外の 5xx | 同上 | そのステータス | 公式のページには 500 しか載っていない（未確認）。500 と同じに扱う |
 | タイムアウト | 同上 | `timeout` | 公式：タイムアウトは再送してよい |
 | 通信エラー（応答を受け取る前に失敗） | 同上 | `network_error` | 公式のページは「ネットワークの障害などで失敗した」場合をタイムアウトに含めている |
-| 429 | 同上 ※未確認あり | `429` | 公式：レート制限を超えたか、送れるメッセージ数が足りない。扱いと再送の時期は原因による（応答の `message` で確かめる）。原因の見分け方は T20 で確認する |
+| 429（本文の `message` が「monthly limit」を含む） | `skipped_quota`（再送しない。その日の残りの delivery も送らない） | `429` | 公式：月の上限に達した（`You have reached your monthly limit.`）。今日再送しても通らない。LINE は 429 を自動では再送せず、メッセージは送られない |
+| 429（そのほか） | 9:00・9:30 なら `retry`、10:30 なら `failed_permanent` | `429` | 公式：レート制限（`The API rate limit has been exceeded.`）など。数分後なら通る可能性がある |
 | そのほかの 4xx | `failed_permanent`（どの時刻でも） | そのステータス | 公式：リクエストに問題がある。再送しても結果は変わらない |
 
 HTTP の応答が無いときは、`last_error` に固定のコード `timeout` か `network_error` を入れる（`TRANSPORT_ERRORS`、`src/server/notification/delivery-errors.ts`）。NULL にしないのは、翌日に `closeStaleDeliveries` で閉じたときも原因が分かるようにするため。どの値にも本文や個人情報は入れない
@@ -353,10 +357,12 @@ HTTP の応答が無いときは、`last_error` に固定のコード `timeout` 
 
 出典：https://developers.line.biz/en/docs/messaging-api/retrying-api-request/ （2026-11-16 に確認。429 の記載、500 以外の 5xx が無いこと、4xx を「届いていない」とは書いていないことは 2026-12-07 に確認）
 
-**未確認（T20 で公式ドキュメントを確認してから決める）**
-- 月の上限に達したときの応答（429 か、別のコードか）。上限が原因なら、再送せず `skipped_quota` にしたい
-- 友だちでない人やブロックした人に push したときの応答
-- Retry-Key を使い回して**本文を変えた**ときの扱い。公式には「内容を変えると期待どおりに動かないことがある」とだけある。送る直前の確認で item を外すと本文が変わるが、最初の試行が受理済みなら409になり、外した分はもともと届いている（外す方向の変更なので、届かないのに送信済みになるものは出ない）。**追加する方向の変更はトリガーで禁止している**
+**確認結果（T20、2026-12-13。出典：https://developers.line.biz/en/reference/messaging-api/ 、https://developers.line.biz/en/docs/messaging-api/retrying-api-request/ 、https://developers.line.biz/en/docs/messaging-api/handling-http-429-errors/ 、https://developers.line.biz/en/docs/messaging-api/sending-messages/ ）**
+- 月の上限：429 で、本文の `message` が `You have reached your monthly limit.`。レート制限の 429 とは `message` で見分ける。上限の 429 は、まだ残りがあるように見えても出ることがある（予約分があるため）。実装は `message` に `monthly limit` を含むかで見分け、含めば `skipped_quota` にする。見分けられなかった 429 は、通常の 429（再送）として扱う
+- 存在しない userId：400（`Failed to send messages`）。ブロックした人・友だちでない人：multicast は 200 を返して届けない、と書かれている。**push の応答は公式の push の節では確認できなかった（未確認）**。ブロックした人への送信は通数に数えない、と書かれている。そのため、送る直前の確認で**受け取る人が友だちであること**を、全ての送り先について確かめる（200 でも届かず、一覧に「通知済み」と出るのを防ぐ）
+- Retry-Key：24時間有効。受理済みなら 409（`The retry key is already accepted`）。**同じキーで本文を変えたときの動きは公式に定義がない**（「期待どおりに動かないことがある」とだけある）。送る直前の確認で item を外すと本文が変わるが、最初の試行が受理済みなら409になり、外した分はもともと届いている（外す方向の変更なので、届かないのに送信済みになるものは出ない）。**追加する方向の変更はトリガーで禁止している**
+- 残数：`GET /v2/bot/message/quota`（`type`、`value`）と `GET /v2/bot/message/quota/consumption`（`totalUsage`）。残り = `value - totalUsage`。`type` が `limited` でないとき（`none` など）は `value` が無く、残りを計算できない（無制限とは書かれていない）。この場合と、取得に失敗したときは、**残数で止めず**、そのまま送る（本当に上限なら push が 429 で教える）
+- 1回の push は最大5メッセージ。本文は最大5000文字（超えるときは1行の要約に切り替える。T19）。1通につき1メッセージだけ送る
 
 **取りこぼし**：計画づくりが 9:00・9:30・10:30 の3回とも失敗した場合（Cron が動かなかった場合も含む）、その日の通知は送らない（次に通知する日にまとめて届く）。過去の分をさかのぼって送らないのは、何日も前の通知が後から届くと混乱させるため。
 
