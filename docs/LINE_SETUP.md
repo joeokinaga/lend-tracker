@@ -12,7 +12,9 @@
 2. 以下のチャネルは、**すべてこのプロバイダーの中に**作る（同じプロバイダーでないと、ログインのユーザーIDと通知の送り先のユーザーIDが一致しない）
 
 ## 2. Messaging API チャネル（＝公式アカウント）を作る
-1. LINE Official Account Manager で公式アカウントを作る。作成の途中で、手順1のプロバイダーを選んで Messaging API を有効にする
+1. LINE Official Account Manager（https://manager.line.biz/）で公式アカウントを作る
+   - **公式アカウントを作っただけでは、Messaging API は有効になりません。** 作ったアカウントを開き、右上の「設定」→ 左のメニューの「Messaging API」→「Messaging APIを利用する」を押して、手順1のプロバイダー（`lend-tracker-dev`）を選ぶ
+   - 有効にすると、LINE Developers コンソールのプロバイダーの中に、同じ名前の Messaging API チャネルが増え、「Messaging API設定」のタブが出る
    - 参考：https://developers.line.biz/en/docs/messaging-api/getting-started/
 2. プランが「コミュニケーションプラン（無料）」になっていることを確かめる
 3. Official Account Manager の応答設定：
@@ -30,6 +32,7 @@
 1. 同じプロバイダーの中で「新規チャネル作成」→「LINEログイン」
 2. アプリタイプ：「ウェブアプリ」
 3. 「チャネル基本設定」→「リンクされたLINE公式アカウント」で、手順2のアカウントを選ぶ（両方の管理者である必要がある）
+   - **これを忘れると、アプリが「友だちの状態を確認できませんでした」と出す**（友だちかどうかを LINE から取れない）。設定したあとは、LINE の中で LIFF のページを閉じて、開き直す
    - 参考：https://developers.line.biz/en/docs/line-login/link-a-bot/
 4. チャネルID を控える → 後で `LINE_LOGIN_CHANNEL_ID` に設定する（秘密情報ではない）
 
@@ -37,12 +40,16 @@
 1. LINE ログインチャネルの「LIFF」タブ →「追加」
 2. 設定：
    - サイズ：Full
-   - エンドポイントURL：開発用は後で決める（ローカルの確認には HTTPS が必要なので、`cloudflared` などのトンネルを使う。タスクの中で案内します）。本番用はデプロイ後の URL
+   - エンドポイントURL：開発用は、トンネルの URL（`https://○○○.trycloudflare.com/`）。**ドメインの直下（末尾が `/`）にする。** 本番用はデプロイ後の URL
+     - トンネルは、`brew install cloudflared` のあと、`cloudflared tunnel --url http://localhost:5173` で起動する（開いたままにする）。URL は、起動し直すたびに変わるので、そのたびに、LIFF のエンドポイント URL と、Messaging API の Webhook URL（`<トンネルの URL>/webhook/line`）を更新する
+     - 開発サーバーは、`vite.config.ts` の `server.allowedHosts` で、`*.trycloudflare.com` だけを通す
+     - `Failed to initialize DNS local resolver` と出るときは、ネットワークの DNS が応答していない。DNS を `1.1.1.1` と `8.8.8.8` にする（`networksetup -setdnsservers Wi-Fi 1.1.1.1 8.8.8.8`。戻すときは `empty`）
    - Scope：`openid` と `profile` を**両方**オンにする（IDトークンと友だち状態の取得に必要）
-   - 友だち追加オプション：On (Aggressive)（ログインのあとに、友だち追加の画面を出す）
+   - 友だち追加オプション（ボットリンク機能）：**いまのコンソールには、この項目が無い**。上の手順3の「リンクされたLINE公式アカウント」だけで足りる。項目がある場合は、`On (Aggressive)`
    - Scan QR：オフ
+   - モジュールモード：オフ
 3. 発行された LIFF ID を控える → `VITE_LIFF_ID` に設定する（秘密情報ではない）
-4. 「シェアターゲットピッカー」：チャネルの設定でオンにする（招待リンクをLINEで送るのに使う。オンにできない場合は、リンクのコピーで代わりにする）
+4. 「シェアターゲットピッカー」：**いまのコンソールには、オン・オフの項目が見当たらない**（2026-12 に確認）。「LINEで送る」のボタンが出ないときは、「リンクをコピー」で代わりにする。招待は、それで送れる
    - 参考：https://developers.line.biz/en/reference/liff/
 
 ## 5. 動作確認（設定が終わったら）

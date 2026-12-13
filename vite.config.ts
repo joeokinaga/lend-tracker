@@ -7,6 +7,10 @@ import { defineConfig } from "vite";
 const e2e = process.env.E2E === "1";
 
 export default defineConfig({
+  // Development only (`vite build` ignores it): lets a Cloudflare quick tunnel
+  // (https://<random>.trycloudflare.com) reach the dev server, so the app can be opened from the
+  // LINE app on a phone (docs/LINE_SETUP.md). Vite refuses any host name not listed here.
+  server: { allowedHosts: [".trycloudflare.com"] },
   plugins: [
     react(),
     cloudflare(
