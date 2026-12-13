@@ -1,0 +1,1 @@
+ALTER TABLE `users` ADD `friend_changed_at` integer;

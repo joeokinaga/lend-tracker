@@ -35,6 +35,10 @@ export const users = sqliteTable("users", {
   lineUserId: text("line_user_id").notNull().unique(),
   displayName: text("display_name").notNull(),
   isFriend: integer("is_friend", { mode: "boolean" }).notNull().default(false),
+  // UNIX milliseconds of the newest event that set `is_friend` (a follow / unfollow webhook, or
+  // the app's own report). LINE may deliver webhooks late and out of order, so an event older than
+  // this is ignored. NULL until the first one.
+  friendChangedAt: integer("friend_changed_at"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
