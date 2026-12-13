@@ -162,7 +162,4 @@ npx wrangler secret put LIFF_ID                 --env production   # 通知の�
 
 ## 戻し方
 
-本番を直前の状態に戻す手順は、T24（リリース前の確認）で、`docs/DESIGN.md` に書きます。それまでの目安：
-
-- **DB**：D1 Time Travel で、マイグレーション前の時点に戻す（`docs/DESIGN.md` 10 章。無料プランは 7 日前まで）。
-- **コード**：Cloudflare のダッシュボードの Worker の「Deployments」から、前のバージョンに戻せます。`wrangler rollback` もあります（**未確認**：シークレットやバインディングの扱い、無料プランでの制限は、T24 で公式を確認します）。
+`docs/DESIGN.md` 12 章に、コードを戻す手順、DB を戻す手順（失われるものを含む）、通知だけを止める手順を、書いています。
