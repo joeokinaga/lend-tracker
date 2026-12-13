@@ -58,6 +58,8 @@ jobs:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      VITE_LIFF_ID: ${{ vars.VITE_LIFF_ID }}
+      VITE_LINE_ADD_FRIEND_URL: ${{ vars.VITE_LINE_ADD_FRIEND_URL }}
       # Row counts only (no personal data), logged before and after the migration.
       # One row of scalar subqueries: D1 allows only a few terms in a compound SELECT (UNION ALL).
       COUNTS_SQL: >-
@@ -95,10 +97,20 @@ jobs:
 
       # Everything above and below the database steps can fail without touching production data:
       # the build and the configuration check come first.
+      # The LIFF ID and the add-friend link are baked into the page at build time (they are public
+      # values, so they are repository variables, not secrets). The LIFF ID only exists after the
+      # first deploy (the LIFF app needs the deployed URL), so missing is a warning, not an error.
+      - name: Check the app settings
+        run: |
+          if [ -z "$VITE_LIFF_ID" ]; then
+            echo "::warning::The repository variable VITE_LIFF_ID is not set. This build will show a settings error to every user until it is set and the deploy is run again (docs/DEPLOY.md, step 9)."
+          fi
       - name: Build for production
         run: CLOUDFLARE_ENV=production npm run build
       - name: Check the production configuration
         run: node scripts/check-production-config.ts --require-real-database
+      - name: Check that the page has no test-only login
+        run: node scripts/check-client-bundle.ts
 
       # The restore point in case a migration goes wrong (docs/DESIGN.md section 10). Informational:
       # the first run has no history yet, so a failure here does not stop the deploy.

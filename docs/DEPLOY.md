@@ -120,6 +120,16 @@ npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --env production   # 通知（
 - LIFF のエンドポイント URL：`https://lend-tracker-production.<サブドメイン>.workers.dev/`
 - Messaging API の Webhook URL：`https://lend-tracker-production.<サブドメイン>.workers.dev/webhook/line`（「Webhook の利用」をオンにする。「Webhook の再配信」もオンにすることを勧めます。アプリ側は、重複や順序の前後に対応しています）
 
+そして、**画面に埋め込む 2 つの値**を、GitHub の「Settings」→「Secrets and variables」→「Actions」→「Variables」に登録します（どちらも公開されてよい値なので、Secrets ではなく Variables です）。
+
+| 名前 | 値 |
+|---|---|
+| `VITE_LIFF_ID` | 本番用の LIFF アプリの LIFF ID（`docs/LINE_SETUP.md` の手順 4） |
+| `VITE_LINE_ADD_FRIEND_URL` | 本番用の公式アカウントの友だち追加 URL（`https://line.me/R/ti/p/@xxxx`） |
+
+- この 2 つは、**画面のビルドのときに埋め込まれます**。登録したあと、デプロイをやり直さないと反映されません：「Actions」→ main の最新の「CI」→「Re-run all jobs」。
+- LIFF アプリの登録には、デプロイ先の URL（LIFF のエンドポイント URL）が必要です。そのため、**初回のデプロイでは `VITE_LIFF_ID` が未設定で正常**です（ログに警告が出ます。このとき画面は「アプリの設定に問題があります」と表示します）。登録のあとで、上のとおりデプロイし直します。
+
 ## 困ったとき
 
 | 症状 | 原因と対処 |
@@ -132,6 +142,8 @@ npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --env production   # 通知（
 | 「Check that no row points at a missing row」が失敗 | マイグレーションの結果、整合性が崩れています。**D1 Time Travel で戻します**（`docs/DESIGN.md` 10 章。復元の時点は、「Note the restore point」のログに出ます）。教えてください |
 | 疎通確認で `POST /api/test/login` が 404 でない | **危険：テスト用ログインが有効になっています。**本番の `AUTH_TEST_MODE` を削除してください（ダッシュボードの変数、`wrangler secret delete`）。すぐ教えてください |
 | 疎通確認で `/webhook/line` が 500 | 手順 7 の `LINE_CHANNEL_SECRET` が未登録 |
+| 画面に「アプリの設定に問題があります」と出る | `VITE_LIFF_ID` が未設定のままビルドされている。手順 9 の Variables を登録して、デプロイし直す |
+| 「Check that the page has no test-only login」が失敗 | **画面のコードに、テスト用ログインが含まれています。**デプロイは止まっています。ログに出たファイルと文字列を教えてください（私が直します） |
 
 ## 守ること
 
