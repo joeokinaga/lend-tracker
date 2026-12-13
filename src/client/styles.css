@@ -210,3 +210,146 @@ p {
 .form-actions .button {
   margin: 0;
 }
+
+/* The list of loans. */
+.segmented {
+  display: flex;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.segment {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 2px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-bg);
+  color: var(--color-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.segment[aria-pressed="true"] {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.loan-section h2 {
+  margin-top: 1.5rem;
+}
+
+.groups,
+.loan-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.group-card {
+  margin: 0 0 1rem;
+  padding: 1rem;
+  background: var(--color-surface);
+  border-radius: 12px;
+}
+
+.group-card h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1.0625rem;
+  overflow-wrap: anywhere;
+}
+
+.due {
+  margin: 0 0 0.5rem;
+}
+
+/* "Overdue" is a word and a mark inside a border, not only a colour. */
+.badge-overdue,
+.badge-soon {
+  display: inline-block;
+  margin-left: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border: 2px solid currentColor;
+  border-radius: 6px;
+  background: var(--color-bg);
+}
+
+.badge-overdue {
+  color: var(--color-error);
+}
+
+.badge-soon {
+  color: var(--color-primary);
+}
+
+.loan-row {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.amount {
+  margin: 0 0 0.25rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.memo {
+  margin: 0 0 0.25rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+
+.row-actions .button {
+  margin: 0;
+}
+
+.group-total {
+  margin: 0.75rem 0 0;
+  font-weight: 700;
+}
+
+.button-danger {
+  border-color: var(--color-error);
+  background: var(--color-error);
+}
+
+.dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 55%);
+}
+
+.dialog {
+  width: 100%;
+  max-width: 28rem;
+  max-height: 90vh;
+  padding: 1.25rem;
+  overflow: auto;
+  border-radius: 12px;
+  background: var(--color-bg);
+}
+
+.dialog h2 {
+  margin-top: 0;
+}
+
+.dialog-summary {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}

@@ -1,4 +1,6 @@
 import type { ErrorKind, FriendCheck } from "../auth/use-login";
+import type { AppDeps } from "../deps";
+import { LoanList } from "../loans/LoanList";
 import { href } from "../routes";
 
 // All text a person sees is fixed Japanese defined here. Nothing from the server or from LINE
@@ -133,6 +135,7 @@ export function FriendGuide({
 }
 
 export function HomeScreen({
+  deps,
   displayName,
   isFriend,
   friendCheck,
@@ -140,6 +143,7 @@ export function HomeScreen({
   notice,
   onRecheck,
 }: {
+  deps: AppDeps;
   displayName: string;
   isFriend: boolean;
   friendCheck: FriendCheck;
@@ -165,7 +169,7 @@ export function HomeScreen({
       {!isFriend && (
         <FriendGuide addFriendUrl={addFriendUrl} check={friendCheck} onRecheck={onRecheck} />
       )}
-      <p className="muted">貸し借りの記録の機能は、準備中です。</p>
+      <LoanList deps={deps} />
     </main>
   );
 }
