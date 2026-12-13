@@ -26,6 +26,8 @@ export default defineConfig(async () => {
                   TEST_MIGRATIONS: migrations,
                   // A made-up channel ID: tests never talk to LINE (fetch is replaced).
                   LINE_LOGIN_CHANNEL_ID: "test-login-channel",
+                  // Made up as well: webhook tests sign their own requests with it.
+                  LINE_CHANNEL_SECRET: "test-channel-secret",
                 },
               },
             }),

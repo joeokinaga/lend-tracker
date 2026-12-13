@@ -7,6 +7,7 @@ declare namespace Cloudflare {
   interface Env {
     LINE_LOGIN_CHANNEL_ID?: string;
     AUTH_TEST_MODE?: string;
+    LINE_CHANNEL_SECRET?: string;
   }
 }
 
@@ -16,4 +17,6 @@ interface Env {
   // "1" enables POST /api/test/login. Only from .dev.vars, never in wrangler.jsonc or production
   // (see src/server/auth/test-mode.ts). `ENVIRONMENT` itself comes from wrangler.jsonc vars.
   AUTH_TEST_MODE?: string;
+  // Secret of the Messaging API channel. Verifies the signature of every webhook from LINE.
+  LINE_CHANNEL_SECRET?: string;
 }
