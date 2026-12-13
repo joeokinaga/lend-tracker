@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { CRON_SLOTS } from "../notification/cron-slots";
 import {
   checkProductionConfig,
   DEV_DATABASE_ID,
+  PRODUCTION_CRONS,
   PRODUCTION_DATABASE_NAME,
   PRODUCTION_WORKER_NAME,
 } from "./production-config";
@@ -14,6 +16,7 @@ const good = (overrides: Record<string, unknown> = {}) => ({
   targetEnvironment: "production",
   vars: { ENVIRONMENT: "production" },
   d1_databases: [{ binding: "DB", database_name: PRODUCTION_DATABASE_NAME, database_id: REAL_ID }],
+  triggers: { crons: [...PRODUCTION_CRONS] },
   ...overrides,
 });
 const strict = { requireRealDatabase: true };
@@ -193,5 +196,32 @@ describe("checkProductionConfig", () => {
 
   it.each([null, undefined, "x", 1, [], true])("rejects a configuration that is %j", (config) => {
     expect(checkProductionConfig(config, strict)).not.toEqual([]);
+  });
+
+  describe("the notification schedules", () => {
+    it("match the schedules the Cron handler knows", () => {
+      expect([...PRODUCTION_CRONS].sort()).toEqual(Object.keys(CRON_SLOTS).sort());
+    });
+
+    it("are the three daily Crons, in any order", () => {
+      expect(PRODUCTION_CRONS).toEqual(["0 0 * * *", "30 0 * * *", "30 1 * * *"]);
+      const reordered = good({ triggers: { crons: [...PRODUCTION_CRONS].reverse() } });
+      expect(checkProductionConfig(reordered, strict)).toEqual([]);
+    });
+
+    it.each([
+      ["missing triggers", { triggers: undefined }],
+      ["no crons", { triggers: { crons: [] } }],
+      ["one missing", { triggers: { crons: ["0 0 * * *", "30 0 * * *"] } }],
+      ["one extra", { triggers: { crons: [...PRODUCTION_CRONS, "0 5 * * *"] } }],
+      ["one different", { triggers: { crons: ["0 0 * * *", "30 0 * * *", "0 2 * * *"] } }],
+      [
+        "a duplicate instead of the third",
+        { triggers: { crons: ["0 0 * * *", "0 0 * * *", "30 0 * * *"] } },
+      ],
+      ["crons that are not a list", { triggers: { crons: "0 0 * * *" } }],
+    ])("reject %s", (_name, override) => {
+      expect(checkProductionConfig(good(override), strict).join("\n")).toMatch(/triggers\.crons/);
+    });
   });
 });
