@@ -47,7 +47,7 @@
     "drizzle-kit": "0.31.11",
     "jsdom": "31.2.0",
     "typescript": "7.0.2",
-    "vite": "8.3.6",
+    "vite": "8.4.2",
     "vitest": "4.1.12",
     "wrangler": "4.162.0"
   },
