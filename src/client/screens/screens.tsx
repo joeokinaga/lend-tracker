@@ -3,6 +3,15 @@ import type { AppDeps } from "../deps";
 import { LoanList } from "../loans/LoanList";
 import { href } from "../routes";
 
+/** The link to the privacy policy, at the foot of the screens a person starts from. */
+export function PrivacyLink() {
+  return (
+    <p className="site-footer">
+      <a href={href.privacy}>プライバシーポリシー</a>
+    </p>
+  );
+}
+
 // All text a person sees is fixed Japanese defined here. Nothing from the server or from LINE
 // (messages, tokens) is shown, so an internal detail cannot leak onto the screen.
 
@@ -24,6 +33,7 @@ export function LoginRequiredScreen({ onLogin }: { onLogin: () => void }) {
       <button type="button" className="button" onClick={onLogin}>
         LINEでログイン
       </button>
+      <PrivacyLink />
     </main>
   );
 }
@@ -179,6 +189,7 @@ export function HomeScreen({
         <FriendGuide addFriendUrl={addFriendUrl} check={friendCheck} onRecheck={onRecheck} />
       )}
       <LoanList deps={deps} />
+      <PrivacyLink />
     </main>
   );
 }

@@ -9,6 +9,7 @@ export type Route =
   | { name: "contacts" }
   | { name: "shared" }
   | { name: "settings" }
+  | { name: "privacy" }
   | { name: "invite-accept"; token: string }
   | { name: "loan-new" }
   | { name: "loan-edit"; loanId: string }
@@ -19,6 +20,7 @@ export const href = {
   contacts: "#/contacts",
   shared: "#/shared",
   settings: "#/settings",
+  privacy: "#/privacy",
   loanNew: "#/loans/new",
   loanEdit: (loanId: string) => `#/loans/${encodeURIComponent(loanId)}/edit`,
 } as const;
@@ -46,6 +48,7 @@ export function parseRoute(hash: string, pathname = "/"): Route {
   if (parts.length === 2 && parts[1] === "contacts") return { name: "contacts" };
   if (parts.length === 2 && parts[1] === "shared") return { name: "shared" };
   if (parts.length === 2 && parts[1] === "settings") return { name: "settings" };
+  if (parts.length === 2 && parts[1] === "privacy") return { name: "privacy" };
   if (parts.length === 3 && parts[1] === "loans" && parts[2] === "new") return { name: "loan-new" };
   if (parts.length === 4 && parts[1] === "loans" && parts[3] === "edit" && parts[2]) {
     try {

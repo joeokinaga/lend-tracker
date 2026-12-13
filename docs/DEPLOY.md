@@ -124,16 +124,18 @@ npx wrangler secret put LIFF_ID                 --env production   # 通知の�
 - LIFF のエンドポイント URL：`https://lend-tracker-production.<サブドメイン>.workers.dev/`
   - **ドメイン直下（末尾が `/`）にしてください。** 招待リンクは `https://liff.line.me/<LIFF ID>/invite/<トークン>` の形で、LIFF は、エンドポイント URL の下の `/invite/...` にしか、ページを開けないためです。
   - シェアターゲットピッカーは、LINE ログインチャネルの「LIFF」タブで「shareTargetPicker」をオンにします（`docs/LINE_SETUP.md` の手順 4）。オンにしていない、または外部ブラウザで開いた場合は、「リンクをコピー」で代わりになります。
+- LINE ログインチャネルの「プライバシーポリシーURL」：`https://<本番の URL>/#/privacy`（LINE のログインの同意画面に表示されます。**友達に使ってもらう前に、設定してください**）。ログインしなくても読めます
 - Messaging API の Webhook URL：`https://lend-tracker-production.<サブドメイン>.workers.dev/webhook/line`（「Webhook の利用」をオンにする。「Webhook の再配信」もオンにすることを勧めます。アプリ側は、重複や順序の前後に対応しています）
 
-そして、**画面に埋め込む 2 つの値**を、GitHub の「Settings」→「Secrets and variables」→「Actions」→「Variables」に登録します（どちらも公開されてよい値なので、Secrets ではなく Variables です）。
+そして、**画面に埋め込む値**を、GitHub の「Settings」→「Secrets and variables」→「Actions」→「Variables」に登録します（どちらも公開されてよい値なので、Secrets ではなく Variables です）。
 
 | 名前 | 値 |
 |---|---|
 | `VITE_LIFF_ID` | 本番用の LIFF アプリの LIFF ID（`docs/LINE_SETUP.md` の手順 4） |
 | `VITE_LINE_ADD_FRIEND_URL` | 本番用の公式アカウントの友だち追加 URL（`https://line.me/R/ti/p/@xxxx`） |
+| `VITE_CONTACT_URL`（任意） | プライバシーポリシーの「お問い合わせ」から開く、あなたに連絡できるウェブページの URL（`https://` で始まるもの）。空なら、「このアプリを紹介した運営者に、LINEなどで直接お伝えください」と表示します |
 
-- この 2 つは、**画面のビルドのときに埋め込まれます**。登録したあと、デプロイをやり直さないと反映されません：「Actions」→ main の最新の「CI」→「Re-run all jobs」。
+- これらは、**画面のビルドのときに埋め込まれます**。登録したあと、デプロイをやり直さないと反映されません：「Actions」→ main の最新の「CI」→「Re-run all jobs」。
 - LIFF アプリの登録には、デプロイ先の URL（LIFF のエンドポイント URL）が必要です。そのため、**初回のデプロイでは `VITE_LIFF_ID` が未設定で正常**です（ログに警告が出ます。このとき画面は「アプリの設定に問題があります」と表示します）。登録のあとで、上のとおりデプロイし直します。
 
 ## 困ったとき

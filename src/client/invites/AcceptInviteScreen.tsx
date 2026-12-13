@@ -171,6 +171,11 @@ export function AcceptInviteScreen({
         </ul>
       </section>
 
+      <p className="muted">
+        取り扱う情報と、削除の方法は、<a href={href.privacy}>プライバシーポリシー</a>
+        で確かめられます。
+      </p>
+
       <div className="field">
         <label className="choice">
           <input
