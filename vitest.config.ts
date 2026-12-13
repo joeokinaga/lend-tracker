@@ -9,11 +9,23 @@ export default defineConfig(async () => {
     test: {
       projects: [
         {
-          // Pure logic (shared / client): plain Node, fast.
+          // Pure logic (shared): plain Node, fast.
           test: {
             name: "unit",
-            include: ["src/shared/**/*.test.{ts,tsx}", "src/client/**/*.test.{ts,tsx}"],
+            include: ["src/shared/**/*.test.{ts,tsx}"],
             environment: "node",
+          },
+        },
+        {
+          // Screens: React components in a simulated browser (jsdom).
+          test: {
+            name: "client",
+            include: ["src/client/**/*.test.{ts,tsx}"],
+            environment: "jsdom",
+            // By default vitest hands CSS imports back as empty text. styles.test.ts reads the real
+            // stylesheet to check colour contrast and tap-target sizes.
+            css: { include: [/\.css/] },
+            setupFiles: ["./src/client/test/setup.ts"],
           },
         },
         {
