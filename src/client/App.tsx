@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { type LoginState, useLogin } from "./auth/use-login";
 import type { AppDeps } from "./deps";
+import { AcceptInviteScreen } from "./invites/AcceptInviteScreen";
+import { ContactsScreen } from "./invites/ContactsScreen";
 import { LoanFormScreen } from "./loans/LoanFormScreen";
 import { href, navigate, useRoute } from "./routes";
 import {
@@ -47,6 +49,20 @@ function LoggedIn({
           addFriendUrl={deps.config.addFriendUrl}
           notice={notice}
           onRecheck={onRecheck}
+        />
+      );
+    case "contacts":
+      return <ContactsScreen deps={deps} ownerName={state.displayName} />;
+    case "invite-accept":
+      return (
+        <AcceptInviteScreen
+          key={route.token}
+          deps={deps}
+          token={route.token}
+          isFriend={state.isFriend}
+          friendCheck={state.friendCheck}
+          onRecheck={onRecheck}
+          onDone={saved}
         />
       );
     case "loan-new":

@@ -165,6 +165,9 @@ export function HomeScreen({
         <a className="button" href={href.loanNew}>
           貸し借りを登録する
         </a>
+        <a className="button button-secondary" href={href.contacts}>
+          相手との連携
+        </a>
       </p>
       {!isFriend && (
         <FriendGuide addFriendUrl={addFriendUrl} check={friendCheck} onRecheck={onRecheck} />
