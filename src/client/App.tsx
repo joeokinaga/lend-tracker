@@ -40,6 +40,7 @@ function LoggedIn({
     case "home":
       return (
         <HomeScreen
+          deps={deps}
           displayName={state.displayName}
           isFriend={state.isFriend}
           friendCheck={state.friendCheck}
