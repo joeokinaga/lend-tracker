@@ -1,0 +1,105 @@
+/* Mobile first. Every text/background pair below is checked against WCAG 2.2 AA (4.5:1 for text,
+   3:1 for the focus ring) by src/client/styles.test.ts; change a colour there and the test tells
+   you if it no longer passes. */
+:root {
+  --color-text: #1a1a1a;
+  --color-muted: #595959;
+  --color-bg: #ffffff;
+  --color-surface: #f1f4f2;
+  --color-primary: #0b6b3a;
+  --color-on-primary: #ffffff;
+  --color-error: #b00020;
+  --color-focus: #0b57d0;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+h1,
+h2 {
+  text-wrap: balance;
+}
+
+h1 {
+  margin: 0 0 1rem;
+  font-size: 1.5rem;
+  line-height: 1.3;
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+  line-height: 1.4;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.error {
+  color: var(--color-error);
+  font-weight: 700;
+}
+
+.card {
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  background: var(--color-surface);
+  border-radius: 12px;
+}
+
+/* A tap target at least 44px high and wide (the product requirement; WCAG 2.2 asks for 24px). */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0 0.5rem 0.75rem 0;
+  padding: 0 1.25rem;
+  border: 2px solid var(--color-primary);
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button-secondary {
+  background: var(--color-bg);
+  color: var(--color-primary);
+}
+
+.button:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
