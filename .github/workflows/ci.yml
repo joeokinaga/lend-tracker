@@ -28,12 +28,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      # The production build must never carry the test-only login, secrets, or the development
-      # database. This only reads the build's configuration; nothing is uploaded.
+      # The production build must never carry the test-only login (in the Worker settings or in the
+      # page that browsers receive), secrets, or the development database. This only reads the
+      # build's output; nothing is uploaded.
       - name: Production configuration check
         run: |
           CLOUDFLARE_ENV=production npm run build
           node scripts/check-production-config.ts
+          node scripts/check-client-bundle.ts
 
   commitlint:
     name: commitlint
