@@ -1,4 +1,5 @@
 import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { INVITE_DAYS } from "../../shared/retention";
 import { generateToken, sha256Hex } from "../auth/token";
 import { findContact } from "../contacts/repository";
 import type { Db } from "../db/client";
@@ -9,7 +10,7 @@ import { contacts, invites, users } from "../db/schema";
 // opens it can agree to become that contact's counterpart. The link holds a random token; the
 // database holds only its SHA-256, so the token exists in plain text only in the link itself.
 
-export const INVITE_TTL_DAYS = 14;
+export const INVITE_TTL_DAYS = INVITE_DAYS;
 const INVITE_TTL_MS = INVITE_TTL_DAYS * 24 * 60 * 60 * 1000;
 
 export type IssueResult =

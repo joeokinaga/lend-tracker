@@ -1,4 +1,5 @@
 import { and, eq, lte } from "drizzle-orm";
+import { SESSION_DAYS } from "../../shared/retention";
 import type { Db } from "../db/client";
 import { sessions, users } from "../db/schema";
 import { generateToken, sha256Hex } from "./token";
@@ -8,7 +9,7 @@ export { sha256Hex };
 // DESIGN.md §5: the browser holds a random token; the DB holds only its SHA-256, so a leaked
 // database cannot be used to log in. Deleting the row ends the session at once.
 
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
+export const SESSION_TTL_SECONDS = SESSION_DAYS * 24 * 60 * 60;
 
 /** Creates a session and returns the raw token (the only time it exists outside the cookie). */
 export async function createSession(db: Db, userId: string, now: Date): Promise<string> {
