@@ -5,13 +5,30 @@
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
-  constructor(status: number, code: string) {
+  /**
+   * Which input fields the server found wrong, as `{ field: text }`. Only string values are kept,
+   * and the screen shows only text it already knows (src/shared/loans/rules.ts), never this text
+   * as it is. Empty when the answer had none.
+   */
+  readonly fields: Readonly<Record<string, string>>;
+  constructor(status: number, code: string, fields: Record<string, string> = {}) {
     // Fixed text only: no body, no message from the server.
     super(`api error ${status}`);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
+    this.fields = fields;
   }
+}
+
+function stringFields(value: unknown): Record<string, string> {
+  const fields: Record<string, string> = {};
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    for (const [key, text] of Object.entries(value)) {
+      if (typeof text === "string") fields[key] = text;
+    }
+  }
+  return fields;
 }
 
 export type Api = {
@@ -36,13 +53,17 @@ export function createApi(fetchFn: typeof fetch = (...args) => fetch(...args)): 
 
       if (!response.ok) {
         let code = "unknown";
+        let fields: Record<string, string> = {};
         try {
-          const parsed = (await response.json()) as { error?: { code?: unknown } };
+          const parsed = (await response.json()) as {
+            error?: { code?: unknown; fields?: unknown };
+          };
           if (typeof parsed.error?.code === "string") code = parsed.error.code;
+          fields = stringFields(parsed.error?.fields);
         } catch {
           // not JSON (a proxy's error page, for example): keep "unknown"
         }
-        throw new ApiError(response.status, code);
+        throw new ApiError(response.status, code, fields);
       }
       if (response.status === 204) return undefined as T;
       try {

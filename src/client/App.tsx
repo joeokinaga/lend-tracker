@@ -1,6 +1,64 @@
-import { useLogin } from "./auth/use-login";
+import { useEffect, useState } from "react";
+import { type LoginState, useLogin } from "./auth/use-login";
 import type { AppDeps } from "./deps";
-import { ErrorScreen, HomeScreen, LoadingScreen, LoginRequiredScreen } from "./screens/screens";
+import { LoanFormScreen } from "./loans/LoanFormScreen";
+import { href, navigate, useRoute } from "./routes";
+import {
+  ErrorScreen,
+  HomeScreen,
+  LoadingScreen,
+  LoginRequiredScreen,
+  NotFoundScreen,
+} from "./screens/screens";
+
+type Ready = Extract<LoginState, { status: "ready" }>;
+
+/** The screens for a logged-in user, chosen by the address. */
+function LoggedIn({
+  deps,
+  state,
+  onRecheck,
+}: {
+  deps: AppDeps;
+  state: Ready;
+  onRecheck: () => void;
+}) {
+  const route = useRoute();
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // A notice belongs to the home screen it was shown on: leaving it clears it.
+  useEffect(() => {
+    if (route.name !== "home") setNotice(null);
+  }, [route.name]);
+
+  const saved = (message: string) => {
+    setNotice(message);
+    navigate(href.home);
+  };
+
+  switch (route.name) {
+    case "home":
+      return (
+        <HomeScreen
+          displayName={state.displayName}
+          isFriend={state.isFriend}
+          friendCheck={state.friendCheck}
+          addFriendUrl={deps.config.addFriendUrl}
+          notice={notice}
+          onRecheck={onRecheck}
+        />
+      );
+    case "loan-new":
+      return <LoanFormScreen deps={deps} loanId={null} onSaved={saved} />;
+    case "loan-edit":
+      // `key`: another loan's edit screen starts from scratch, not from the previous one's input.
+      return (
+        <LoanFormScreen key={route.loanId} deps={deps} loanId={route.loanId} onSaved={saved} />
+      );
+    case "not-found":
+      return <NotFoundScreen />;
+  }
+}
 
 export function App({ deps }: { deps: AppDeps }) {
   const { state, retry, login, loginAgain, recheckFriend } = useLogin(deps);
@@ -13,14 +71,6 @@ export function App({ deps }: { deps: AppDeps }) {
     case "error":
       return <ErrorScreen kind={state.kind} onRetry={retry} onLoginAgain={loginAgain} />;
     case "ready":
-      return (
-        <HomeScreen
-          displayName={state.displayName}
-          isFriend={state.isFriend}
-          friendCheck={state.friendCheck}
-          addFriendUrl={deps.config.addFriendUrl}
-          onRecheck={recheckFriend}
-        />
-      );
+      return <LoggedIn deps={deps} state={state} onRecheck={recheckFriend} />;
   }
 }

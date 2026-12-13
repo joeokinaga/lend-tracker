@@ -53,6 +53,29 @@ describe("createApi", () => {
     expect(String(error)).not.toContain("秘密");
   });
 
+  it("carries the fields the server found wrong, keeping only text values", async () => {
+    const api = createApi(async () =>
+      json(400, {
+        error: {
+          code: "invalid_request",
+          fields: { amountYen: "金額が違います。", dueOn: 5, memo: null, x: { a: 1 } },
+        },
+      }),
+    );
+    const error = (await api
+      .request("POST", "/api/loans", {})
+      .catch((e: unknown) => e)) as ApiError;
+    expect(error.fields).toEqual({ amountYen: "金額が違います。" });
+  });
+
+  it("has no fields when the answer has none, or they are not an object", async () => {
+    for (const fields of [undefined, null, "x", ["a"], 7]) {
+      const api = createApi(async () => json(400, { error: { code: "invalid_request", fields } }));
+      const error = (await api.request("GET", "/api/x").catch((e: unknown) => e)) as ApiError;
+      expect(error.fields, JSON.stringify(fields)).toEqual({});
+    }
+  });
+
   it("keeps the status when an error answer is not JSON (a proxy's error page)", async () => {
     const api = createApi(async () => new Response("<html>Bad Gateway</html>", { status: 502 }));
     expect(await api.request("GET", "/api/x").catch((e: unknown) => e)).toMatchObject({

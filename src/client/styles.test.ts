@@ -37,6 +37,7 @@ const pairs: [string, string, number][] = [
   ["error", "surface", 4.5],
   ["focus", "bg", 3], // focus ring (non-text)
   ["focus", "surface", 3],
+  ["border", "bg", 3], // border of inputs (non-text)
   ["primary", "bg", 3], // button border (non-text)
 ];
 

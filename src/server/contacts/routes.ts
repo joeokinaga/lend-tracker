@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
+import { CONTACT_NAME_MESSAGE, MAX_CONTACT_NAME_LENGTH } from "../../shared/contacts/rules";
 import { type AppEnv, requireAuth } from "../auth/middleware";
 import { apiError } from "../http-error";
 import { issueInvite } from "../invites/repository";
@@ -13,9 +14,9 @@ import {
 
 // Only `name` can be sent. Anything else in the body (owner, linked user, ...) is dropped by
 // Zod, so a caller cannot reassign a contact or fake a link.
-const nameBody = z.object({ name: z.string().trim().min(1).max(50) });
+const nameBody = z.object({ name: z.string().trim().min(1).max(MAX_CONTACT_NAME_LENGTH) });
 
-const INVALID_NAME = "呼び名は1〜50文字で入力してください。";
+const INVALID_NAME = CONTACT_NAME_MESSAGE;
 const NOT_FOUND = "連絡先が見つかりません。";
 
 // What the owner's screen needs. The linked user's ID, the consent and mute times, and anything
