@@ -7,6 +7,8 @@ import { useEffect, useState } from "react";
 export type Route =
   | { name: "home" }
   | { name: "contacts" }
+  | { name: "shared" }
+  | { name: "settings" }
   | { name: "invite-accept"; token: string }
   | { name: "loan-new" }
   | { name: "loan-edit"; loanId: string }
@@ -15,6 +17,8 @@ export type Route =
 export const href = {
   home: "#/",
   contacts: "#/contacts",
+  shared: "#/shared",
+  settings: "#/settings",
   loanNew: "#/loans/new",
   loanEdit: (loanId: string) => `#/loans/${encodeURIComponent(loanId)}/edit`,
 } as const;
@@ -40,6 +44,8 @@ export function parseRoute(hash: string, pathname = "/"): Route {
   const parts = path.split("/"); // "/loans/new" -> ["", "loans", "new"]
   if (parts[0] !== "") return { name: "not-found" };
   if (parts.length === 2 && parts[1] === "contacts") return { name: "contacts" };
+  if (parts.length === 2 && parts[1] === "shared") return { name: "shared" };
+  if (parts.length === 2 && parts[1] === "settings") return { name: "settings" };
   if (parts.length === 3 && parts[1] === "loans" && parts[2] === "new") return { name: "loan-new" };
   if (parts.length === 4 && parts[1] === "loans" && parts[3] === "edit" && parts[2]) {
     try {
