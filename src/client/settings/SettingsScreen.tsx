@@ -79,6 +79,14 @@ export function SettingsScreen({
         </a>
       </section>
 
+      <section className="card" aria-labelledby="settings-privacy">
+        <h2 id="settings-privacy">プライバシー</h2>
+        <p>取得する情報、使いみち、削除の方法を、確かめられます。</p>
+        <a className="button button-secondary" href={href.privacy}>
+          プライバシーポリシーを開く
+        </a>
+      </section>
+
       <section className="card" aria-labelledby="settings-leave">
         <h2 id="settings-leave">退会</h2>
         <p>退会すると、あなたのデータをすべて削除します。元に戻すことはできません。</p>

@@ -89,6 +89,15 @@ describe("an invitation link (the path /invite/<token>)", () => {
     },
   );
 
+  it("knows the privacy policy screen", () => {
+    expect(parseRoute("#/privacy")).toEqual({ name: "privacy" });
+    for (const hash of ["#/privacy/", "#/privacy/x", "#/Privacy"]) {
+      expect(parseRoute(hash)).toEqual({ name: "not-found" });
+    }
+    // Opened from an invitation link, the hash wins over the invitation path.
+    expect(parseRoute("#/privacy", "/invite/abc")).toEqual({ name: "privacy" });
+  });
+
   it("knows the shared and settings screens", () => {
     expect(parseRoute("#/shared")).toEqual({ name: "shared" });
     expect(parseRoute("#/settings")).toEqual({ name: "settings" });

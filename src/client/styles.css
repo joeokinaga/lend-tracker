@@ -391,3 +391,28 @@ p {
   margin: 0;
   padding: 0.5rem 1rem;
 }
+
+/* The privacy policy and the link to it. */
+.site-footer {
+  margin-top: 2rem;
+  font-size: 0.9375rem;
+}
+
+.policy section {
+  margin-top: 1.5rem;
+}
+
+.policy h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+}
+
+.policy ul {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+
+.policy li {
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}

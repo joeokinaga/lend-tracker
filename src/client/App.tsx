@@ -4,6 +4,7 @@ import type { AppDeps } from "./deps";
 import { AcceptInviteScreen } from "./invites/AcceptInviteScreen";
 import { ContactsScreen } from "./invites/ContactsScreen";
 import { LoanFormScreen } from "./loans/LoanFormScreen";
+import { PrivacyScreen } from "./privacy/PrivacyScreen";
 import { href, navigate, useRoute } from "./routes";
 import {
   ErrorScreen,
@@ -60,6 +61,8 @@ function LoggedIn({
       return <ContactsScreen deps={deps} ownerName={state.displayName} />;
     case "shared":
       return <SharedScreen deps={deps} />;
+    case "privacy":
+      return <PrivacyScreen deps={deps} />;
     case "settings":
       return (
         <SettingsScreen deps={deps} displayName={state.displayName} onWithdrawn={onWithdrawn} />
@@ -92,6 +95,10 @@ export function App({ deps }: { deps: AppDeps }) {
   const { state, retry, login, loginAgain, recheckFriend } = useLogin(deps);
   // After 退会 the page must not log in again by itself, so this is checked before anything else.
   const [withdrawn, setWithdrawn] = useState(false);
+  // The privacy policy can be read without logging in (an invited person reads it first), so it
+  // is shown whatever the login is doing.
+  const route = useRoute();
+  if (route.name === "privacy") return <PrivacyScreen deps={deps} />;
   if (withdrawn) return <WithdrawnScreen />;
 
   switch (state.status) {
