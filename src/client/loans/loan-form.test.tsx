@@ -35,7 +35,7 @@ const label = {
   contact: "相手（必須）",
   newContact: "新しい相手の呼び名（必須）",
   amount: "金額（円）（必須）",
-  lentOn: "貸した日（必須）",
+  lentOn: /^(貸した日・借りた日|貸した日|借りた日)（必須）$/,
   dueOn: "返却期限（任意）",
   memo: "メモ（任意）",
 } as const;
@@ -59,7 +59,7 @@ const form = async () => {
 const submitButton = (name = "登録する") => screen.getByRole("button", { name });
 const callsTo = (api: ReturnType<typeof fakeApi>, method: string, path: string) =>
   api.request.mock.calls.filter((c: unknown[]) => c[0] === method && c[1] === path);
-const setDate = (name: string, value: string) =>
+const setDate = (name: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(name), { target: { value } });
 
 /** Fills in a valid form for contact c1, lent. */
@@ -113,13 +113,39 @@ describe("getting to the form", () => {
   });
 });
 
+describe("the date field says what the record is", () => {
+  it("is neutral until the direction is chosen, then lent or borrowed", async () => {
+    const user = userEvent.setup();
+    open();
+    await form();
+    expect(screen.getByLabelText("貸した日・借りた日（必須）")).toBeTruthy();
+    await user.click(screen.getByRole("radio", { name: "貸した" }));
+    expect(screen.getByLabelText("貸した日（必須）")).toBeTruthy();
+    expect(screen.queryByLabelText("借りた日（必須）")).toBeNull();
+    await user.click(screen.getByRole("radio", { name: "借りた" }));
+    expect(screen.getByLabelText("借りた日（必須）")).toBeTruthy();
+    expect(screen.queryByLabelText("貸した日（必須）")).toBeNull();
+  });
+
+  it("keeps the value when the label changes", async () => {
+    const user = userEvent.setup();
+    open();
+    await form();
+    setDate(label.lentOn, "2026-12-01");
+    await user.click(screen.getByRole("radio", { name: "借りた" }));
+    expect((screen.getByLabelText("借りた日（必須）") as HTMLInputElement).value).toBe(
+      "2026-12-01",
+    );
+  });
+});
+
 describe("the new-loan form", () => {
   it("has a label on every input, and the radio group has a legend", async () => {
     open();
     await heading("貸し借りを登録");
     await form();
     for (const text of Object.values(label).filter((l) => l !== label.newContact)) {
-      expect(screen.getByLabelText(text), text).toBeTruthy();
+      expect(screen.getByLabelText(text), String(text)).toBeTruthy();
     }
     const group = screen.getByRole("group", { name: "どちらの記録ですか（必須）" });
     expect(

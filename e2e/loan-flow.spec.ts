@@ -62,7 +62,7 @@ test("a loan stays after a reload (it is saved on the server, not in the page)",
   await page.getByLabel("新しい相手の呼び名（必須）").fill("保存の確認");
   await page.getByLabel("借りた", { exact: true }).check();
   await page.getByLabel("金額（円）（必須）").fill("1200");
-  await page.getByLabel("貸した日（必須）").fill(daysFromToday(0));
+  await page.getByLabel("借りた日（必須）").fill(daysFromToday(0));
   await page.getByRole("button", { name: "登録する" }).click();
   await expect(page.getByText("登録しました。")).toBeVisible();
 
