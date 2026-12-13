@@ -244,7 +244,24 @@ describe("POST /api/loans", () => {
       );
       expect(before.status).toBe(400);
       expect(await before.json()).toMatchObject({
-        error: { fields: { dueOn: "返却期限は貸した日以降にしてください。" } },
+        error: { fields: { dueOn: "返却期限は貸した日・借りた日以降にしてください。" } },
+      });
+    });
+
+    it("on an edit that moves only the lent date past the due date, blames the lent date", async () => {
+      const me = await person("自分");
+      const contact = await createContact(me.id);
+      const created = await request(
+        "POST",
+        "/api/loans",
+        me,
+        validBody(contact.id, { lentOn: "2026-12-01", dueOn: "2026-12-10" }),
+      );
+      const { id } = (await created.json()) as { id: string };
+      const res = await request("PATCH", `/api/loans/${id}`, me, { lentOn: "2026-12-11" });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { fields: { lentOn: "貸した日・借りた日は返却期限以前にしてください。" } },
       });
     });
 

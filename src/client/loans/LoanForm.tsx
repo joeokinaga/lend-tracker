@@ -16,6 +16,13 @@ import type { ContactItem } from "./api";
 /** The value of the contact <select> that means "create a new contact here". */
 export const NEW_CONTACT = "__new__";
 
+/** The date field is "the day it was lent" or "the day it was borrowed", whichever the record is. */
+const DATE_LABEL = {
+  "": "貸した日・借りた日",
+  lent: "貸した日",
+  borrowed: "借りた日",
+} as const;
+
 type FieldKey = LoanField | "newContactName";
 type Errors = { [K in FieldKey]?: string | undefined };
 
@@ -337,7 +344,11 @@ export function LoanForm({
         )}
       </Field>
 
-      <Field id="loan-lent-on" label="貸した日（必須）" error={errors.lentOn}>
+      <Field
+        id="loan-lent-on"
+        label={`${DATE_LABEL[values.direction]}（必須）`}
+        error={errors.lentOn}
+      >
         {(aria) => (
           <input
             id="loan-lent-on"

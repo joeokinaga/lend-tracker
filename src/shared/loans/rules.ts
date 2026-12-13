@@ -15,12 +15,12 @@ export const LOAN_FIELD_MESSAGES = {
   contactId: "相手を選んでください。",
   direction: "貸した／借りたを選んでください。",
   amountYen: "金額は1円〜10,000,000円の整数で入力してください。",
-  lentOn: "貸した日を正しい日付で入力してください。",
+  lentOn: "貸した日・借りた日を正しい日付で入力してください。",
   dueOn: "返却期限を正しい日付で入力してください。",
   memo: `メモは${MAX_MEMO_LENGTH}文字以内で入力してください。`,
 } as const;
-export const DUE_BEFORE_LENT = "返却期限は貸した日以降にしてください。";
-export const LENT_AFTER_DUE = "貸した日は返却期限以前にしてください。";
+export const DUE_BEFORE_LENT = "返却期限は貸した日・借りた日以降にしてください。";
+export const LENT_AFTER_DUE = "貸した日・借りた日は返却期限以前にしてください。";
 
 export type LoanField = keyof typeof LOAN_FIELD_MESSAGES;
 
