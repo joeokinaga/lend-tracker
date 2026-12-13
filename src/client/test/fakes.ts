@@ -21,7 +21,13 @@ export function fakeLiff(overrides: Partial<LiffClient> = {}): FakeLiff {
 type Reply = unknown | Error | ((body: unknown) => unknown);
 
 /** An API that answers by "METHOD path". Anything not listed is a test mistake and throws. */
-export function fakeApi(replies: Record<string, Reply>) {
+export function fakeApi(given: Record<string, Reply>) {
+  // The home screen lists loans and contacts, so every test has an empty list unless it says more.
+  const replies: Record<string, Reply> = {
+    "GET /api/loans": { loans: [] },
+    "GET /api/contacts": { contacts: [] },
+    ...given,
+  };
   const request = vi.fn(async (method: string, path: string, body?: unknown) => {
     const key = `${method} ${path}`;
     if (!(key in replies)) throw new Error(`unexpected request: ${key}`);

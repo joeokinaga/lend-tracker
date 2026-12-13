@@ -34,6 +34,7 @@ const pairs: [string, string, number][] = [
   ["on-primary", "primary", 4.5], // text on a primary button
   ["primary", "bg", 4.5], // text of a secondary button
   ["error", "bg", 4.5],
+  ["on-primary", "error", 4.5], // text on the delete button
   ["error", "surface", 4.5],
   ["focus", "bg", 3], // focus ring (non-text)
   ["focus", "surface", 3],
@@ -82,5 +83,21 @@ describe("tap targets and text size", () => {
 
   it("does not remove focus outlines anywhere", () => {
     expect(css).not.toMatch(/outline:\s*(none|0)\b/);
+  });
+});
+
+describe("every colour comes from the checked palette", () => {
+  // Outside :root, a colour written directly (#abc, rgb(...)) would escape the contrast checks above.
+  const withoutPalette = css
+    .replace(/:root\s*\{[^}]*\}/, "")
+    .replace(/\.dialog-backdrop\s*\{[^}]*\}/, ""); // the dim layer behind a dialog is not text
+
+  it("uses no hard-coded colour apart from the palette and the dim layer behind a dialog", () => {
+    expect(withoutPalette).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
+    expect(withoutPalette).not.toMatch(/\brgba?\(|\bhsla?\(/);
+  });
+
+  it("draws the delete button with the error colour that was checked against its text", () => {
+    expect(css).toMatch(/\.button-danger\s*\{[^}]*background:\s*var\(--color-error\)/);
   });
 });

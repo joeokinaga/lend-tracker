@@ -58,7 +58,10 @@ describe("logging in inside LINE (the normal case)", () => {
     show(deps({ api }));
     await greeting();
     expect(api.request).toHaveBeenCalledWith("PATCH", "/api/me/friendship", { isFriend: true });
-    const order = api.request.mock.calls.map((c: unknown[]) => c[1]);
+    // (the home screen also loads the list of loans and contacts; this is about the login calls)
+    const order = api.request.mock.calls
+      .map((c: unknown[]) => c[1] as string)
+      .filter((path: string) => path === "/api/auth/login" || path === "/api/me/friendship");
     expect(order).toEqual(["/api/auth/login", "/api/me/friendship"]);
   });
 
@@ -184,7 +187,8 @@ describe("friends of the official account", () => {
     show(deps({ liff, api }));
     await greeting();
     expect(screen.getByRole("region", { name: /友だち追加/ })).toBeTruthy();
-    expect(api.request).toHaveBeenCalledTimes(1);
+    const sent = api.request.mock.calls.filter((c: unknown[]) => c[1] === "/api/me/friendship");
+    expect(sent).toEqual([]); // the server was not told anything about friendship
   });
 
   it("does not nag someone the server already knows is a friend when LINE cannot say", async () => {
