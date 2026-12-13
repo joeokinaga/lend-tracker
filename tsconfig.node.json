@@ -13,6 +13,7 @@
     "vitest.config.ts",
     "drizzle.config.ts",
     "scripts",
-    "src/server/db/seed-data.ts"
+    "src/server/db/seed-data.ts",
+    "src/shared/deploy/production-config.ts"
   ]
 }
