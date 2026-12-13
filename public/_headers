@@ -1,0 +1,7 @@
+# Headers for the static files (the React app), served by Cloudflare. The Worker sets the same two
+# on API answers (src/server/app.ts). A Content-Security-Policy and a frame rule are NOT set yet:
+# they must be tried on a real phone first, because LIFF loads from LINE's own pages
+# (docs/RELEASE.md, "Not done yet").
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

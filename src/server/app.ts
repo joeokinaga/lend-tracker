@@ -33,6 +33,14 @@ export function createApp(deps: Partial<Deps> = {}) {
     await next();
   });
 
+  // Every answer: the browser must not guess another content type, and must not tell other sites
+  // which address it came from (an invitation address carries a single-use token).
+  app.use("*", async (c, next) => {
+    await next();
+    c.header("X-Content-Type-Options", "nosniff");
+    c.header("Referrer-Policy", "no-referrer");
+  });
+
   // API answers hold personal data (names, amounts), so no browser or proxy may keep a copy.
   app.use("/api/*", async (c, next) => {
     await next();

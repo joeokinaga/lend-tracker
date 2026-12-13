@@ -404,6 +404,7 @@ HTTP の応答が無いときは、`last_error` に固定のコード `timeout` 
 - 物理削除：個人情報を最小限にできる。そのかわり、誤って削除すると元に戻せない（確認ダイアログで防ぐ）
 - 過去の分をさかのぼって送らない：混乱を防げるが、Cronの障害が1日続くと、その日の通知は届かない
 - D1（SQLite）：無料で手軽に使えるが、Postgres ほどの機能はない。今回の規模では問題にならない
+- 招待のトークンがリクエストの URL（`/api/invites/<token>`）に入る：Cloudflare のログ（observability）に URL が残りうる。トークンは 14 日で失効し、1 回しか使えず、ログを見られるのは運営者（開発者）だけ。運営者は、元々データベースを読める立場なので、新しい脅威にはならないと判断した。ログの保存期間を短く保つ。見直す条件：運営者以外がログを見られるようになったとき（トークンを URL でなく、リクエストの本文に移す）
 
 ## 10. マイグレーションの安全な手順
 
@@ -474,3 +475,37 @@ HTTP の応答が無いときは、`last_error` に固定のコード `timeout` 
 
 **実装する場所**：まとめる関数は純粋関数として `src/shared/` に置き、一覧の画面（T16）と通知の文面（T19）の両方で使う
 
+## 12. 直前の正常なデプロイに戻す手順（T24）
+
+出典（2026-12-13 に確認）：https://developers.cloudflare.com/workers/configuration/versions-and-deployments/rollbacks/ 、https://developers.cloudflare.com/workers/configuration/versions-and-deployments/ 、https://developers.cloudflare.com/d1/reference/time-travel/ 、https://developers.cloudflare.com/workers/wrangler/commands/d1/
+
+**まず原因を分ける。** 戻すのは、デプロイした直後に、画面かAPIが壊れたときです。**データの間違いは、戻しません**（下の「DB を戻すと失われるもの」）。
+
+### A. コードを戻す（ほとんどの場合は、これだけ）
+
+1. Cloudflare のダッシュボード → Workers & Pages → `lend-tracker-production` → 「Deployments」 → 直前の正常なバージョンの「…」 → 「Rollback」
+   - 戻すと、そのバージョンに 100% のトラフィックを向ける、新しいデプロイができる。戻せるのは、直近 100 バージョンまで
+   - 「Resources connected to your Worker will not be changed」と書かれている。**D1 のデータは、戻らない**
+2. 戻したあとの確認（`docs/DEPLOY.md` の疎通確認と同じ）：`/api/health` が 200、`/api/test/login` が 404、画面が開く
+3. **Cron の設定は、戻したあとに、ダッシュボードの「Settings」→「Triggers」で、3 本（`0 0 * * *`、`30 0 * * *`、`30 1 * * *`）が残っているか確かめる**（ロールバックで Cron がどうなるかは、公式に書かれていない＝未確認）
+
+- 戻せない場合：Durable Object や、削除された D1・KV・R2 に関わる変更があるとき、ロールバックは拒否される（このアプリは、Durable Object を使わない）。その場合は、直す変更を PR にして、通常どおりデプロイする
+- **`wrangler rollback` のコマンドの引数と、`--env` の扱いは、公式のページで確認できなかった（未確認）。** ダッシュボードの手順を使う
+- 履歴の確認：`npx wrangler deployments list --env production`（最近のデプロイが出る。件数は、公式のページで 10 と 100 が食い違っているので、実際の出力で確かめる）
+- シークレットを後から変えていた場合：ロールバックで、シークレットが元に戻るかは、公式に書かれていない（未確認）。ロールバックのあとも、`LINE_CHANNEL_ACCESS_TOKEN` などが入っているかを、「通知の Cron のログ」で確かめる（未設定なら `not set` と出る）
+
+### B. DB を戻す（マイグレーションが壊したときだけ）
+
+1. デプロイのログの「Note the restore point」に出た時点（マイグレーションの直前）を使う。ログが無いときは、`npx wrangler d1 time-travel info lend-tracker-production --timestamp="<ISO 8601 の時刻>"` で、その時点の bookmark を得る
+2. 戻す前に、**今の状態の bookmark を控える**（`time-travel info` を、`--timestamp` なしで実行する）
+3. `npx wrangler d1 time-travel restore lend-tracker-production --bookmark=<bookmark>`
+   - **データベースを、その場で上書きする。実行中のクエリは取り消される**（公式）。実行のとき、「元に戻すための bookmark」が表示されるので、控える
+   - 戻せるのは、無料プランで **7 日前まで**
+4. 戻したあと、コードも、その DB に合う、前のバージョンに戻す（A）
+5. 取り消したいとき：控えた bookmark に、同じ `restore` で戻す
+
+**DB を戻すと失われるもの**：戻した時点より後に、利用者が登録・変更した貸し借り、連携、通知の記録、退会の結果。**退会した人のデータが、復活する**（プライバシーポリシーで「最長 7 日、復元の仕組みに残る」と書いているのは、このため）。復元をしたら、退会していた人がいないかを、利用者に確かめる。
+
+### C. 通知を止めたいとき（コードも DB も戻さずに済む）
+
+- 本番の `LINE_CHANNEL_ACCESS_TOKEN` か `LIFF_ID` のシークレットを、一時的に削除する。Cron は、「not set」と記録して、計画も作らず、何も送らない（`src/server/notification/scheduled.ts`）。シークレットを入れ直すと、次の Cron から再開する（止めていた間の通知は、さかのぼって送らない）
