@@ -60,6 +60,7 @@ jobs:
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
       VITE_LIFF_ID: ${{ vars.VITE_LIFF_ID }}
       VITE_LINE_ADD_FRIEND_URL: ${{ vars.VITE_LINE_ADD_FRIEND_URL }}
+      VITE_CONTACT_URL: ${{ vars.VITE_CONTACT_URL }}
       # Row counts only (no personal data), logged before and after the migration.
       # One row of scalar subqueries: D1 allows only a few terms in a compound SELECT (UNION ALL).
       COUNTS_SQL: >-
