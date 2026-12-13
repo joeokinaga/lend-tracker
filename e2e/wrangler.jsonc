@@ -1,0 +1,24 @@
+{
+  // The Worker as the end-to-end tests run it (docs/DESIGN.md section 8, T22). NOT deployed: CI
+  // deploys only `env.production` of the root wrangler.jsonc. It differs from the development
+  // setup in one thing: the database is a throw-away copy under .wrangler/e2e, so the tests never
+  // touch the data of `npm run dev`. The test-only login is switched on by `e2e/.dev.vars`, which
+  // scripts/e2e-server.ts writes (gitignored) and which only exists next to THIS file.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "lend-tracker-e2e",
+  "main": "../src/server/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/webhook/*"]
+  },
+  "vars": { "ENVIRONMENT": "development" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "lend-tracker-e2e",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../migrations"
+    }
+  ]
+}
