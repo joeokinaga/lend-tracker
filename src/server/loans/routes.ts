@@ -1,6 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
 import { isLoanOverdue } from "../../shared/loans/overdue";
+import {
+  DUE_BEFORE_LENT,
+  LENT_AFTER_DUE,
+  LOAN_FIELD_MESSAGES,
+  MAX_AMOUNT_YEN,
+  MAX_MEMO_LENGTH,
+  MIN_AMOUNT_YEN,
+} from "../../shared/loans/rules";
 import { isJstDate, toJstDate } from "../../shared/notification/jst-date";
 import { type AppEnv, requireAuth } from "../auth/middleware";
 import { findContact } from "../contacts/repository";
@@ -17,21 +25,12 @@ import {
   updateLoan,
 } from "./repository";
 
-const MAX_AMOUNT_YEN = 10_000_000;
-const MAX_MEMO_LENGTH = 500;
-
-// What a form shows next to each input (Japanese). The same text goes in `error.fields`.
+// What a form shows next to each input (Japanese): shared with the screen (src/shared/loans/rules.ts).
+// `status` is a query parameter of the list, not a form field, so it is only here.
 const FIELD_MESSAGES = {
-  contactId: "相手を選んでください。",
-  direction: "貸した／借りたを選んでください。",
-  amountYen: "金額は1円〜10,000,000円の整数で入力してください。",
-  lentOn: "貸した日を正しい日付で入力してください。",
-  dueOn: "返却期限を正しい日付で入力してください。",
-  memo: `メモは${MAX_MEMO_LENGTH}文字以内で入力してください。`,
+  ...LOAN_FIELD_MESSAGES,
   status: "状態は open か returned を指定してください。",
 } as const;
-const DUE_BEFORE_LENT = "返却期限は貸した日以降にしてください。";
-const LENT_AFTER_DUE = "貸した日は返却期限以前にしてください。";
 
 const INVALID_REQUEST = "入力内容を確認してください。";
 const LOAN_NOT_FOUND = "貸し借りの記録が見つかりません。";
@@ -45,7 +44,7 @@ const date = z.string().refine(isJstDate);
 const loanFields = z.object({
   contactId: z.string().min(1),
   direction: z.enum(["lent", "borrowed"]),
-  amountYen: z.number().int().min(1).max(MAX_AMOUNT_YEN),
+  amountYen: z.number().int().min(MIN_AMOUNT_YEN).max(MAX_AMOUNT_YEN),
   lentOn: date,
   dueOn: date.nullable().optional(),
   memo: z.string().trim().max(MAX_MEMO_LENGTH).nullable().optional(),
