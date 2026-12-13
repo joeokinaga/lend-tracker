@@ -6,9 +6,10 @@
 
 ## 現在地
 
-- 完了：フェーズ1（要件）、フェーズ2（設計）、フェーズ3（タスク分割）、T01、T02、T03、T04、T05、T06、T07、T08、T09、T10、T11、T12
-- 次にやること：T13（自動デプロイ）
-- T13 で忘れないこと：本番用の設定（`env.production`）に `"vars": { "ENVIRONMENT": "production" }` を必ず入れる。`AUTH_TEST_MODE` は本番に設定しない（設定すると全リクエストが 500 になる）
+- 完了：フェーズ1（要件）、フェーズ2（設計）、フェーズ3（タスク分割）、T01、T02、T03、T04、T05、T06、T07、T08、T09、T10、T11、T12、T13（実装と手順書。本番の初回デプロイは、ユーザーが `docs/DEPLOY.md` の手順 2〜9 を終えてから）
+- 次にやること：T14（LIFF のログイン画面）。並行して、ユーザーが `docs/DEPLOY.md` の手順で本番を準備する
+- 本番の設定の守り（T13 で実装済み）：`env.production` の `ENVIRONMENT` は `production`。`AUTH_TEST_MODE` は本番に置かない（置くと全リクエストが 500）。CI とデプロイが、ビルド後の設定を検査する
+- T20 で忘れないこと：本番用の設定（`env.production`）に `triggers.crons`（3本）を入れる。`LINE_CHANNEL_ACCESS_TOKEN` を `wrangler secret put --env production` で登録する
 - 未決事項：なし（LINE側の設定は `docs/LINE_SETUP.md` に沿ってユーザーが並行して進める。T14 までに開発用が必要）
 
 ## 一覧
@@ -27,7 +28,7 @@
 | T10 | 完了 | `feat/invites-api` | 招待の発行・内容の取得・承諾（期限切れ、使用済み、自分自身の招待の扱い） | T07 | 2026-12-13 |
 | T11 | 完了 | `feat/shared-api` | 相手側の画面のAPI（見るだけ、項目を限定）、通知の停止・再開、連携の解除 | T10, T08 | 2026-12-13 |
 | T12 | 完了 | `feat/line-webhook` | Webhook の署名検証、follow/unfollow、`PATCH /api/me/friendship` | T05 | 2026-12-13 |
-| T13 | 未着手 | `chore/deploy-workflow` | main へのマージで自動デプロイ（CIが通った後）、本番の秘密情報を設定する手順 | T02（CIが動いた後）, T03 | |
+| T13 | 完了 | `chore/deploy-workflow` | main へのマージで自動デプロイ（CIが通った後）、本番の秘密情報を設定する手順 | T02（CIが動いた後）, T03 | 2026-12-13 |
 | T14 | 未着手 | `feat/liff-login-ui` | LIFF の初期化とログイン、友だち追加の案内、画面の骨組み、エラー表示 | T05, T12 | |
 | T15 | 未着手 | `feat/loan-form-ui` | 登録・編集フォーム（連絡先の選択と作成、バリデーションの表示） | T14, T08 | |
 | T16 | 未着手 | `feat/loan-list-ui` | 一覧（未返却／返却済み、期限超過の強調、相手別の絞り込み、連絡先×方向×期限のまとめ表示、返却済み・削除の確認） | T15, T19 | |

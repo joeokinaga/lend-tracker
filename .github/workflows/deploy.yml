@@ -1,0 +1,158 @@
+name: Deploy
+
+# Runs after the CI workflow has finished on a push to main, and only deploys if CI succeeded.
+# It is a separate workflow (not a job in ci.yml) because CI cancels its own older runs when a new
+# commit arrives, and a deployment must never be cancelled halfway.
+#
+# Nothing happens until the repository variable DEPLOY_ENABLED is "true" (docs/DEPLOY.md).
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  gate:
+    name: should this commit be deployed
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      deploy: ${{ steps.latest.outputs.deploy }}
+    steps:
+      # If a newer commit has already landed on main, deploying this one would put older code in
+      # production after (or over) the newer one. The newer commit has its own run.
+      - id: latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          latest=$(gh api "repos/${GITHUB_REPOSITORY}/commits/main" --jq .sha)
+          if [ "$latest" = "$HEAD_SHA" ]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::main has moved on to ${latest}; ${HEAD_SHA} is not deployed (the newer commit has its own run)."
+          fi
+
+  deploy:
+    name: migrate the database and deploy
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # The Cloudflare credentials are secrets of this GitHub environment, not of the repository.
+    environment: production
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+      # Row counts only (no personal data), logged before and after the migration.
+      # One row of scalar subqueries: D1 allows only a few terms in a compound SELECT (UNION ALL).
+      COUNTS_SQL: >-
+        SELECT
+        (SELECT count(*) FROM users) AS users,
+        (SELECT count(*) FROM sessions) AS sessions,
+        (SELECT count(*) FROM contacts) AS contacts,
+        (SELECT count(*) FROM invites) AS invites,
+        (SELECT count(*) FROM loans) AS loans,
+        (SELECT count(*) FROM notification_runs) AS notification_runs,
+        (SELECT count(*) FROM notification_deliveries) AS notification_deliveries,
+        (SELECT count(*) FROM notification_items) AS notification_items
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The exact commit that passed CI, not whatever main is by now.
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+
+      - name: Check that the Cloudflare credentials are set
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::Secret CLOUDFLARE_API_TOKEN is missing in the 'production' environment (docs/DEPLOY.md, step 4)."
+            exit 1
+          fi
+          if [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Secret CLOUDFLARE_ACCOUNT_ID is missing in the 'production' environment (docs/DEPLOY.md, step 4)."
+            exit 1
+          fi
+
+      # Everything above and below the database steps can fail without touching production data:
+      # the build and the configuration check come first.
+      - name: Build for production
+        run: CLOUDFLARE_ENV=production npm run build
+      - name: Check the production configuration
+        run: node scripts/check-production-config.ts --require-real-database
+
+      # The restore point in case a migration goes wrong (docs/DESIGN.md section 10). Informational:
+      # the first run has no history yet, so a failure here does not stop the deploy.
+      - name: Note the restore point (D1 Time Travel)
+        continue-on-error: true
+        run: npx wrangler d1 time-travel info DB --config wrangler.jsonc --env production
+      # The tables do not exist before the very first migration, so this may fail on the first run.
+      - name: Row counts before the migration
+        continue-on-error: true
+        run: npx wrangler d1 execute DB --remote --yes --config wrangler.jsonc --env production --command "$COUNTS_SQL"
+
+      # A migration that fails is rolled back and the deploy stops here (the steps below do not
+      # run), so the code never goes live against a schema it does not match. Migrations only add
+      # to the schema, so the code that is live until the deploy keeps working with the new one.
+      - name: Apply the database migrations
+        run: npx wrangler d1 migrations apply DB --remote --config wrangler.jsonc --env production
+
+      - name: Row counts after the migration
+        run: npx wrangler d1 execute DB --remote --yes --config wrangler.jsonc --env production --command "$COUNTS_SQL"
+      - name: Check that no row points at a missing row
+        run: |
+          out=$(npx wrangler d1 execute DB --remote --yes --config wrangler.jsonc --env production --json --command "PRAGMA foreign_key_check")
+          if ! printf '%s\n' "$out" | sed -n '/^\[/,$p' | jq -e '[.[].results[]] | length == 0' > /dev/null; then
+            echo "::error::PRAGMA foreign_key_check reported rows after the migration. Restore with D1 Time Travel (docs/DESIGN.md section 10)."
+            exit 1
+          fi
+          echo "foreign_key_check: no problems"
+
+      # Uses the configuration the build above produced (wrangler follows .wrangler/deploy/config.json).
+      - name: Deploy the Worker
+        run: npx wrangler deploy
+
+      - name: Smoke test the deployed Worker
+        run: |
+          if [ -z "$PRODUCTION_URL" ]; then
+            echo "::warning::The repository variable PRODUCTION_URL is not set, so the deployed Worker was not checked (docs/DEPLOY.md, step 8)."
+            exit 0
+          fi
+          base="${PRODUCTION_URL%/}"
+          expect() { # label method path expected-status
+            for attempt in 1 2 3 4 5; do
+              got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 -X "$2" "$base$3" || true)
+              if [ "$got" = "$4" ]; then echo "ok: $1 -> $got"; return 0; fi
+              sleep 5
+            done
+            echo "::error::$1: expected $4 but got $got"
+            return 1
+          }
+          failed=0
+          expect "the app is served" GET / 200 || failed=1
+          expect "health check" GET /api/health 200 || failed=1
+          expect "login is required" GET /api/me 401 || failed=1
+          # 404 = the test-only login is switched off. Anything else in production is a problem.
+          expect "the test-only login is off" POST /api/test/login 404 || failed=1
+          # 401 = the signature is checked. 500 would mean LINE_CHANNEL_SECRET is not set.
+          expect "webhook rejects unsigned requests" POST /webhook/line 401 || failed=1
+          exit $failed
