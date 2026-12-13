@@ -15,6 +15,13 @@
       "when": 1794802882767,
       "tag": "0001_notification_guards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797093266446,
+      "tag": "0002_users_friend_changed_at",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import { contactRoutes } from "./contacts/routes";
 import { createDb } from "./db/client";
 import { apiError } from "./http-error";
 import { inviteRoutes } from "./invites/routes";
+import { lineRoutes } from "./line/routes";
 import { loanRoutes } from "./loans/routes";
 import { sharedViewRoutes } from "./shared-view/routes";
 
@@ -46,6 +47,7 @@ export function createApp(deps: Partial<Deps> = {}) {
   app.route("/", accountRoutes());
   app.route("/", inviteRoutes());
   app.route("/", sharedViewRoutes());
+  app.route("/", lineRoutes());
 
   app.notFound((c) => apiError(c, 404, "not_found", "見つかりません"));
 
