@@ -118,6 +118,8 @@ npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --env production   # 通知（
 `docs/LINE_SETUP.md` の手順を、**本番用のプロバイダー**で行う。デプロイ後に決まるのは次の 2 つ。
 
 - LIFF のエンドポイント URL：`https://lend-tracker-production.<サブドメイン>.workers.dev/`
+  - **ドメイン直下（末尾が `/`）にしてください。** 招待リンクは `https://liff.line.me/<LIFF ID>/invite/<トークン>` の形で、LIFF は、エンドポイント URL の下の `/invite/...` にしか、ページを開けないためです。
+  - シェアターゲットピッカーは、LINE ログインチャネルの「LIFF」タブで「shareTargetPicker」をオンにします（`docs/LINE_SETUP.md` の手順 4）。オンにしていない、または外部ブラウザで開いた場合は、「リンクをコピー」で代わりになります。
 - Messaging API の Webhook URL：`https://lend-tracker-production.<サブドメイン>.workers.dev/webhook/line`（「Webhook の利用」をオンにする。「Webhook の再配信」もオンにすることを勧めます。アプリ側は、重複や順序の前後に対応しています）
 
 そして、**画面に埋め込む 2 つの値**を、GitHub の「Settings」→「Secrets and variables」→「Actions」→「Variables」に登録します（どちらも公開されてよい値なので、Secrets ではなく Variables です）。
