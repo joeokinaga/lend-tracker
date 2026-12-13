@@ -11,7 +11,10 @@ import {
   LoadingScreen,
   LoginRequiredScreen,
   NotFoundScreen,
+  WithdrawnScreen,
 } from "./screens/screens";
+import { SettingsScreen } from "./settings/SettingsScreen";
+import { SharedScreen } from "./shared-view/SharedScreen";
 
 type Ready = Extract<LoginState, { status: "ready" }>;
 
@@ -20,10 +23,12 @@ function LoggedIn({
   deps,
   state,
   onRecheck,
+  onWithdrawn,
 }: {
   deps: AppDeps;
   state: Ready;
   onRecheck: () => void;
+  onWithdrawn: () => void;
 }) {
   const route = useRoute();
   const [notice, setNotice] = useState<string | null>(null);
@@ -53,6 +58,12 @@ function LoggedIn({
       );
     case "contacts":
       return <ContactsScreen deps={deps} ownerName={state.displayName} />;
+    case "shared":
+      return <SharedScreen deps={deps} />;
+    case "settings":
+      return (
+        <SettingsScreen deps={deps} displayName={state.displayName} onWithdrawn={onWithdrawn} />
+      );
     case "invite-accept":
       return (
         <AcceptInviteScreen
@@ -79,6 +90,9 @@ function LoggedIn({
 
 export function App({ deps }: { deps: AppDeps }) {
   const { state, retry, login, loginAgain, recheckFriend } = useLogin(deps);
+  // After 退会 the page must not log in again by itself, so this is checked before anything else.
+  const [withdrawn, setWithdrawn] = useState(false);
+  if (withdrawn) return <WithdrawnScreen />;
 
   switch (state.status) {
     case "loading":
@@ -88,6 +102,13 @@ export function App({ deps }: { deps: AppDeps }) {
     case "error":
       return <ErrorScreen kind={state.kind} onRetry={retry} onLoginAgain={loginAgain} />;
     case "ready":
-      return <LoggedIn deps={deps} state={state} onRecheck={recheckFriend} />;
+      return (
+        <LoggedIn
+          deps={deps}
+          state={state}
+          onRecheck={recheckFriend}
+          onWithdrawn={() => setWithdrawn(true)}
+        />
+      );
   }
 }
