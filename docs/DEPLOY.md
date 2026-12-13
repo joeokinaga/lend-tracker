@@ -91,8 +91,12 @@ GitHub Actions が、あなたの代わりにデプロイするための鍵で�
 ```sh
 npx wrangler secret put LINE_LOGIN_CHANNEL_ID   --env production
 npx wrangler secret put LINE_CHANNEL_SECRET     --env production
-npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --env production   # 通知（T20）で使う。今は空でも構いません
+npx wrangler secret put LINE_CHANNEL_ACCESS_TOKEN --env production   # 通知（T20）で使う
+npx wrangler secret put LIFF_ID                 --env production   # 通知の文面のリンク用。LIFF ID（例：1234567890-abcdefgh）
 ```
+
+- **通知の Cron（毎朝 9:00・9:30・10:30、日本時間）は、この 2 つ（`LINE_CHANNEL_ACCESS_TOKEN`、`LIFF_ID`）が両方入るまで何もしません**（計画も作らず、ログに「not set」と残して失敗します）。入れ忘れで、送れない計画だけが溜まることはありません。
+- Cron の時刻は `wrangler.jsonc` の `env.production.triggers.crons` にあります。変えると CI の設定検査が失敗します（文面の判定と合わなくなるため）。
 
 - 値は、**本番用**の LINE のチャネル（開発用とは別のプロバイダー）のものを使う（`docs/LINE_SETUP.md`、`docs/DESIGN.md` 8 章）。
 - シークレットは、デプロイで消えません。変えたいときだけ、同じコマンドを実行します。

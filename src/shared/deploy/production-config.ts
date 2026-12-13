@@ -6,6 +6,11 @@
 // the test-only login switched on, secrets written into the config, the development database
 // wired to production, or a placeholder database ID that was never replaced.
 
+// The three daily notification Crons (docs/DESIGN.md section 7). Written out here, not imported:
+// this file is run by Node directly (scripts/check-production-config.ts) and may import nothing.
+// A test keeps it equal to CRON_SLOTS in src/shared/notification/cron-slots.ts.
+export const PRODUCTION_CRONS: readonly string[] = ["0 0 * * *", "30 0 * * *", "30 1 * * *"];
+
 export const PRODUCTION_WORKER_NAME = "lend-tracker-production";
 export const PRODUCTION_DATABASE_NAME = "lend-tracker-production";
 export const DEV_DATABASE_ID = "00000000-0000-0000-0000-000000000000";
@@ -75,6 +80,16 @@ export function checkProductionConfig(
   ) {
     problems.push(
       "D1 database ID is not set: replace REPLACE_WITH_PRODUCTION_D1_ID in wrangler.jsonc (docs/DEPLOY.md, step 2)",
+    );
+  }
+
+  // The notifications run only if these three schedules exist, exactly as the code expects.
+  const triggers = isRecord(config.triggers) ? config.triggers : {};
+  const crons = Array.isArray(triggers.crons) ? triggers.crons : [];
+  const sorted = (list: readonly unknown[]) => JSON.stringify([...list].sort());
+  if (sorted(crons) !== sorted(PRODUCTION_CRONS)) {
+    problems.push(
+      `triggers.crons is ${JSON.stringify(crons)}, expected exactly ${JSON.stringify(PRODUCTION_CRONS)}`,
     );
   }
 
