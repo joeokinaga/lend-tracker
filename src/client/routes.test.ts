@@ -89,6 +89,14 @@ describe("an invitation link (the path /invite/<token>)", () => {
     },
   );
 
+  it("knows the shared and settings screens", () => {
+    expect(parseRoute("#/shared")).toEqual({ name: "shared" });
+    expect(parseRoute("#/settings")).toEqual({ name: "settings" });
+    for (const hash of ["#/shared/", "#/shared/x", "#/settings/", "#/settings/x", "#/Shared"]) {
+      expect(parseRoute(hash)).toEqual({ name: "not-found" });
+    }
+  });
+
   it("knows the contacts screen", () => {
     expect(parseRoute("#/contacts")).toEqual({ name: "contacts" });
     expect(parseRoute("#/contacts/")).toEqual({ name: "not-found" });

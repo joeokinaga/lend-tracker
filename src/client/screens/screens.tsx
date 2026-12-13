@@ -168,6 +168,12 @@ export function HomeScreen({
         <a className="button button-secondary" href={href.contacts}>
           相手との連携
         </a>
+        <a className="button button-secondary" href={href.shared}>
+          自分あての貸し借り
+        </a>
+        <a className="button button-secondary" href={href.settings}>
+          設定
+        </a>
       </p>
       {!isFriend && (
         <FriendGuide addFriendUrl={addFriendUrl} check={friendCheck} onRecheck={onRecheck} />
@@ -187,6 +193,19 @@ export function NotFoundScreen() {
       <a className="button" href={href.home}>
         トップへ戻る
       </a>
+    </main>
+  );
+}
+
+/** Shown after 退会. It has no link back into the app: there is nothing left to open. */
+export function WithdrawnScreen() {
+  return (
+    <main className="page">
+      <h1>退会しました</h1>
+      <p role="status">あなたのデータを、すべて削除しました。ご利用ありがとうございました。</p>
+      <p className="muted">
+        公式アカウントのお知らせが不要な場合は、LINEの画面で、友だちを解除してください。この画面は、閉じて大丈夫です。
+      </p>
     </main>
   );
 }
