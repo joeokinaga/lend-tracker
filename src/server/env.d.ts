@@ -8,6 +8,8 @@ declare namespace Cloudflare {
     LINE_LOGIN_CHANNEL_ID?: string;
     AUTH_TEST_MODE?: string;
     LINE_CHANNEL_SECRET?: string;
+    LINE_CHANNEL_ACCESS_TOKEN?: string;
+    LIFF_ID?: string;
   }
 }
 
@@ -19,4 +21,9 @@ interface Env {
   AUTH_TEST_MODE?: string;
   // Secret of the Messaging API channel. Verifies the signature of every webhook from LINE.
   LINE_CHANNEL_SECRET?: string;
+  // Access token of the Messaging API channel. SECRET: used to push notifications (T20).
+  LINE_CHANNEL_ACCESS_TOKEN?: string;
+  // The LIFF ID, for the link to the app in notification messages. Registered like a secret so no
+  // account-specific value is in the repository.
+  LIFF_ID?: string;
 }
