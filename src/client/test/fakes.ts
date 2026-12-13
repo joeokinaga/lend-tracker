@@ -33,8 +33,12 @@ export function fakeApi(replies: Record<string, Reply>) {
   return { request } as unknown as Api & { request: ReturnType<typeof vi.fn> };
 }
 
+/** 2026-12-12 09:00 in Japan. */
+export const FIXED_NOW = new Date("2026-12-12T00:00:00Z");
+
 export function deps(overrides: Partial<AppDeps> & { liff?: LiffClient; api?: Api } = {}): AppDeps {
   return {
+    now: overrides.now ?? (() => FIXED_NOW),
     liff: overrides.liff ?? fakeLiff(),
     api:
       overrides.api ??

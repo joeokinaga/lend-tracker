@@ -1,4 +1,5 @@
 import type { ErrorKind, FriendCheck } from "../auth/use-login";
+import { href } from "../routes";
 
 // All text a person sees is fixed Japanese defined here. Nothing from the server or from LINE
 // (messages, tokens) is shown, so an internal detail cannot leak onto the screen.
@@ -136,22 +137,49 @@ export function HomeScreen({
   isFriend,
   friendCheck,
   addFriendUrl,
+  notice,
   onRecheck,
 }: {
   displayName: string;
   isFriend: boolean;
   friendCheck: FriendCheck;
   addFriendUrl: string | undefined;
+  /** Shown once after something was saved ("登録しました。"). */
+  notice: string | null;
   onRecheck: () => void;
 }) {
   return (
     <main className="page">
       <h1>貸し借り管理</h1>
       <p>{displayName}さん、こんにちは。</p>
+      {notice && (
+        <p role="status" className="notice">
+          {notice}
+        </p>
+      )}
+      <p>
+        <a className="button" href={href.loanNew}>
+          貸し借りを登録する
+        </a>
+      </p>
       {!isFriend && (
         <FriendGuide addFriendUrl={addFriendUrl} check={friendCheck} onRecheck={onRecheck} />
       )}
       <p className="muted">貸し借りの記録の機能は、準備中です。</p>
+    </main>
+  );
+}
+
+export function NotFoundScreen() {
+  return (
+    <main className="page">
+      <h1>貸し借り管理</h1>
+      <p role="alert" className="error">
+        ページが見つかりません。
+      </p>
+      <a className="button" href={href.home}>
+        トップへ戻る
+      </a>
     </main>
   );
 }
