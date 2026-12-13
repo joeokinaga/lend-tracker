@@ -14,6 +14,8 @@ export function fakeLiff(overrides: Partial<LiffClient> = {}): FakeLiff {
     logout: vi.fn(),
     getIdToken: vi.fn(() => "id-token-from-liff"),
     getFriendFlag: vi.fn(async () => true),
+    canShare: vi.fn(() => false),
+    share: vi.fn(async () => "sent" as const),
     ...overrides,
   } as FakeLiff;
 }
