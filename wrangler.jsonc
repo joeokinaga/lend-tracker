@@ -45,7 +45,7 @@
           // Not a secret, but specific to your Cloudflare account. Replace it with the ID printed
           // by `npx wrangler d1 create lend-tracker-production` (docs/DEPLOY.md, step 2). The
           // deploy refuses to run while this placeholder is still here.
-          "database_id": "REPLACE_WITH_PRODUCTION_D1_ID",
+          "database_id": "bc4078a1-d181-4044-a297-a1b32a4285ab",
           "migrations_dir": "migrations"
         }
       ]
